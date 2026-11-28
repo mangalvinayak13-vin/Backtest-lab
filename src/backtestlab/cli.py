@@ -208,6 +208,8 @@ def writeFailure(path: str | Path, error: OSError) -> SettingsError:
 
 # run one backtest from the command line and write both files
 def runCommand(arguments: list[str]) -> int:
+    if "--help" in arguments or "-h" in arguments:
+        return showHelp()
     options = parseOptions(arguments)
     checkCombinations(options)
     settings = buildSettings(options)

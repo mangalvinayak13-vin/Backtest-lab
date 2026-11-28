@@ -63,6 +63,17 @@ def testNoArgumentsShowsHelp(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Usage:" in capsys.readouterr().out
 
 
+# asking run for help shows it, even after other options, and nothing is run
+@pytest.mark.parametrize(
+    "arguments", [["run", "--help"], ["run", "-h"], ["run", "--csv", SAMPLE, "--help"]]
+)
+def testRunHelpPrintsUsage(arguments: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(arguments) == 0
+    captured = capsys.readouterr()
+    assert "Usage:" in captured.out
+    assert captured.err == ""
+
+
 # a wrong command gives a one-line error and exit code 1, with no traceback
 def testUnknownCommand(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--nonsense"]) == 1
