@@ -2,6 +2,22 @@
 
 My log of every change and why, newest first.
 
+## 4 Dec 2026: notes brought up to date
+
+What I did: updated the notes after adding the new strategies.
+
+Why: three notes still described a project with two strategies and no walk forward testing.
+
+What changed: `HOW-IT-WORKS.md` now says how the walk forward script and the random entry rank help against overfitting, and lists four new limits (sources from memory, close based stops, rules starting flat, walk forward being a script). `README.md` has the same limits in short. The "Ideas for later" list below no longer asks for a momentum rule or a volatility filter, which exist now, and it has the real next steps instead.
+
+Files: `HOW-IT-WORKS.md`, `README.md`, `PROGRESS.md`.
+
+Try it: `python scripts/check.py`
+
+Checks: the notes only changed, and the repository rules test passes.
+
+Still open: the scope section of `CLAUDE.md` still lists these strategies as not in version 1. I will change that myself.
+
 ## 4 Dec 2026: 50 more strategies, walk forward testing and a fast path
 
 What I did: added 50 strategies to the registry, built walk forward testing, a random entry rank and two strategies that read a market index, and moved all of it into the package. The rules were in `CLAUDE.md` as "not in version 1", so this goes past what I first scoped. I am leaving that file as it is until I decide what to change in it.
@@ -373,10 +389,14 @@ Still open:
 
 ## Ideas for later
 
-- More built-in strategies, such as a simple momentum rule or a volatility filter.
+- Check every source and default setting in `experiments/strategies/STRATEGIES.md` against the original, one strategy per commit, and confirm the `ewmac` scalars.
+- A `backtestlab walkforward` command, so the walk forward tool is not only a script.
+- Portfolios and the cross sectional strategies from the plan (momentum ranking, dual momentum, risk parity), which need a multi asset engine.
+- Stops and entries that fill inside the bar, which need intraday prices or a rule for gaps.
+- A cleaner file for the NIFTYBEES prices, which have a one day error on 19 Dec 2019.
 - A `--quiet` option that prints only the results table.
 - An option to earn a fixed interest rate on idle cash.
 - Showing the cost sensitivity as a small chart as well as a table.
 - Time under water (the longest stretch below an earlier high) next to maximum drawdown in the report and the summary.
-- A sweep command that runs a grid of strategy settings and draws the heatmap, warning that a best cell may be luck.
+- A sweep command that draws a heatmap of the settings grid, warning that a best cell may be luck (the grid and the walk forward scoring already exist in `grid.py` and `walkforward.py`).
 - A total return index (with dividends) as the market benchmark, if a reliable free source exists.
