@@ -75,6 +75,17 @@ All the code is in `src/backtestlab/`. Each file has one job.
 - `cli.py`: the `backtestlab` command.
 - `api.py`: the names people are meant to import, and `VERSION`.
 
+The 50 extra strategies live in flat modules next to these:
+
+- `indicators.py` and `signals.py`: the indicator maths (averages, RSI, ATR, Bollinger bands and so on) and the entry and exit latch. Every function uses only a bar and the bars before it.
+- `vectorstrategy.py`: the base class for the new strategies. Instead of answering one day at a time, a strategy works out its target for every day at once with `targets(frame, start)`. `decide` just returns the last one, so these strategies still work with the plain engine.
+- `vectordriver.py`: the same day by day loop as `engine.py`, but it asks the strategy for all its targets first. `backtest.py` and `sensitivity.py` use it for these strategies. A test checks that it gives the same trades as `engine.py` for every one of them.
+- `trendrules.py`, `reversion.py`, `breakouts.py`, `volumerules.py`, `exposure.py`, `seasonal.py`, `baselines.py`, `combine.py`, `turtle.py` and `extras.py`: one file per family of rules.
+- `stops.py` and `innerlookup.py`: stops, targets and time exits. They wrap another strategy by its command name and replay what it would be holding from the prices.
+- `strategylist.py`: the names of all the new strategies. `strategies.py` adds them to `REGISTRY`.
+- `walkforward.py`, `grid.py`, `objectives.py` and `luckcheck.py`: walk forward testing and the random entry rank. `secondseries.py` has the two strategies that read an index.
+- `parametertext.py`: turns `name=value` text into a number, a flag or a word.
+
 Outside the package, `scripts/check.py` runs every check, `scripts/makesampledata.py` makes the sample prices and `scripts/updatesnapshot.py` refreshes the snapshot test.
 
 ## 4. The rules that keep results honest
@@ -172,6 +183,8 @@ class AboveAverage(Strategy):
         closes = history["close"]
         return 1.0 if closes.iloc[-1] > closes.tail(self.window).mean() else 0.0
 ```
+
+A strategy with an entry rule and an exit rule (like RSI below 30 and RSI above 70) can inherit from `VectorStrategy` instead and write `targets`, using `latch(entries, exits, start)` from `signals.py` to hold between the two events. `rsi-reversion` in `reversion.py` is a short example.
 
 Then run it with `runBacktest(prices, AboveAverage(window=100))`. The full version, with comments and a `check()`, is `examples/customstrategy.py`.
 
