@@ -20,7 +20,12 @@ def pythonFolders(root: Path) -> list[str]:
 def makeEnvironment(root: Path) -> dict[str, str]:
     environment = dict(os.environ)
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
-    folders = [root / "src", root / "tests", root / "experiments" / "crossover"]
+    folders = [
+        root / "src",
+        root / "tests",
+        root / "experiments" / "crossover",
+        root / "experiments" / "strategies",
+    ]
     environment["MYPYPATH"] = os.pathsep.join(str(folder) for folder in folders)
     return environment
 
