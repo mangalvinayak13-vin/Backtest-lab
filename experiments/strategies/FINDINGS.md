@@ -2,7 +2,7 @@
 
 ## What was built
 
-50 strategies in the registry and 2 more that need a second price series, all passing the same tests: the registry wide tests (no look ahead, targets from 0 to 1, no missing numbers, an exact match with the package engine, a description, clear errors for bad settings), plus hand worked tests for the indicators. Ruff and mypy in strict mode pass on the whole folder, and 305 tests pass.
+50 strategies in the registry and 2 more that need a second price series, all passing the same tests: the registry wide tests (no look ahead, targets from 0 to 1, no missing numbers, an exact match with the package engine, a description, clear errors for bad settings), plus hand worked tests for the indicators. Ruff and mypy in strict mode and the whole test suite (644 tests) pass.
 
 | Group | Strategies |
 |---|---|
