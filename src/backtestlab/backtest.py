@@ -4,7 +4,7 @@ from importlib.metadata import version
 
 from backtestlab.benchmark import alignBenchmark
 from backtestlab.diagnostics import buildWarnings
-from backtestlab.engine import EngineResult, runEngine
+from backtestlab.engine import EngineResult
 from backtestlab.metrics import Metrics, curveMetrics, dailyReturns, runMetrics
 from backtestlab.montecarlo import MonteCarloResult, runMonteCarlo
 from backtestlab.presets import DEFAULT
@@ -16,6 +16,7 @@ from backtestlab.settings import Settings
 from backtestlab.strategies import BuyAndHold
 from backtestlab.strategy import Strategy
 from backtestlab.trades import RoundTrip, buildRoundTrips
+from backtestlab.vectordriver import runAny
 from backtestlab.window import Window, chooseWindow
 
 
@@ -60,7 +61,7 @@ class BacktestResult:
 def summariseRun(
     prices: PriceData, strategy: Strategy, settings: Settings, window: Window
 ) -> RunSummary:
-    engine = runEngine(prices, strategy, settings, window)
+    engine = runAny(prices, strategy, settings, window)
     lastDay = indexDays(engine.bars)[-1]
     lastClose = float(prices.frame["close"].iloc[window.last])
     trips = buildRoundTrips(engine.fills, lastDay, lastClose)

@@ -1,11 +1,11 @@
 from dataclasses import dataclass, replace
 
-from backtestlab.engine import runEngine
 from backtestlab.metrics import curveMetrics
 from backtestlab.prices import PriceData
 from backtestlab.pricewarnings import indexDays
 from backtestlab.settings import CostModel, Settings
 from backtestlab.strategy import Strategy
+from backtestlab.vectordriver import runAny
 from backtestlab.window import Window
 
 MULTIPLIERS = (0.0, 1.0, 2.0)
@@ -49,7 +49,7 @@ def runSensitivity(
 ) -> tuple[SensitivityRow, ...]:
     rows = []
     for factor in MULTIPLIERS:
-        result = runEngine(prices, strategy, scaleSettings(settings, factor), window)
+        result = runAny(prices, strategy, scaleSettings(settings, factor), window)
         equity = [float(value) for value in result.bars["equity"].values]
         metrics = curveMetrics(indexDays(result.bars), equity, settings)
         rows.append(
