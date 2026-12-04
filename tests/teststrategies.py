@@ -6,11 +6,11 @@ import pandas as pd
 import pytest
 
 from backtestlab.errors import SettingsError, StrategyError
+from backtestlab.parametertext import convertValue
 from backtestlab.strategies import (
     REGISTRY,
     BuyAndHold,
     MovingAverageCrossover,
-    convertValue,
     makeStrategy,
 )
 from backtestlab.strategy import Strategy, checkTarget, strategyLabel
@@ -74,10 +74,11 @@ def testCrossoverCheckAcceptsGoodWindows() -> None:
     MovingAverageCrossover(shortWindow=1, longWindow=2).check()
 
 
-# both built-in strategies are in the registry under their command line names
+# the two first built-ins come first, then the other strategies, all under command line names
 def testRegistryNames() -> None:
-    assert list(REGISTRY) == ["buy-and-hold", "ma-crossover"]
-    assert issubclass(REGISTRY["ma-crossover"], Strategy)
+    assert list(REGISTRY)[:3] == ["buy-and-hold", "ma-crossover", "ema-crossover"]
+    assert len(REGISTRY) == 52
+    assert all(issubclass(strategyClass, Strategy) for strategyClass in REGISTRY.values())
 
 
 # a strategy is made from its name with the default parameters

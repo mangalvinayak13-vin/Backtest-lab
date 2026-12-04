@@ -4,7 +4,9 @@ from typing import Any, ClassVar
 import pandas as pd
 
 from backtestlab.errors import SettingsError
+from backtestlab.parametertext import TYPENAMES, convertValue
 from backtestlab.strategy import Strategy
+from backtestlab.strategylist import NEWSTRATEGIES
 
 
 # always fully invested
@@ -50,33 +52,8 @@ class MovingAverageCrossover(Strategy):
 REGISTRY: dict[str, Any] = {
     "buy-and-hold": BuyAndHold,
     "ma-crossover": MovingAverageCrossover,
+    **NEWSTRATEGIES,
 }
-TRUEWORDS = ("true", "yes", "1")
-FALSEWORDS = ("false", "no", "0")
-TYPENAMES: dict[Any, str] = {bool: "bool", int: "int", float: "float", str: "str"}
-
-
-# turn the text of a parameter into the type of the field
-def convertValue(name: str, kind: Any, text: str) -> Any:
-    word = text.strip()
-    try:
-        if kind is bool:
-            return convertBool(word)
-        return kind(word)
-    except ValueError:
-        typeName = TYPENAMES.get(kind, "value")
-        raise SettingsError(
-            f"Parameter {name} should be of type {typeName}, but got '{text}'."
-        ) from None
-
-
-# true or false from words such as true, no or 1
-def convertBool(word: str) -> bool:
-    if word.lower() in TRUEWORDS:
-        return True
-    if word.lower() in FALSEWORDS:
-        return False
-    raise ValueError(word)
 
 
 # split name=value into its two parts
