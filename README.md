@@ -170,6 +170,7 @@ So a buy worth ₹1,00,000 costs ₹142.34 and a sell of the same size costs ₹
 - Survivorship bias: testing a company that still exists today makes the past look kinder than it was.
 - No tax on gains, idle cash earns nothing, and broker minimum charges and rounding rules are ignored.
 - Yahoo Finance data is unofficial. Nothing downloaded from it is stored in this repository.
+- The settings and sources of the extra strategies are from memory and not all checked yet. Stops look at the close and sell at the next open, so a gap can go past the stop.
 
 ## Roadmap
 
