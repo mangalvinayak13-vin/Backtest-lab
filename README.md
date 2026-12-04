@@ -68,6 +68,12 @@ result = runBacktest(prices, strategy, presets.INDIA, start="2018-01-01")
 writeReport(result, "report.html")
 ```
 
+## Strategies
+
+Besides buy and hold and the moving average crossover there are 50 more: trend rules (EMA crossover, MACD, Supertrend, Ichimoku and others), mean reversion (RSI, Bollinger, Connors), breakouts (Donchian, Turtle, Keltner), volume rules, volatility sizing, seasonal rules, and stops and targets that wrap any other strategy. `backtestlab strategies` lists them with their settings. Every number of days is a setting, for example `--param window=30`. The `signals-file` strategy reads dates and targets from a CSV file, so a model written in any language can be tested.
+
+The sources and defaults are in `experiments/strategies/STRATEGIES.md`. I wrote them from memory, and the ones I am least sure of are named in `FINDINGS.md`. On my saved NSE price files, holding beat almost every rule at its textbook settings, and `FINDINGS.md` has the numbers. There is also a walk forward tool that picks settings on the training years only and tests them on the next unseen stretch.
+
 ## Writing your own strategy
 
 A strategy is a frozen dataclass with a `decide` method. It receives the price history up to and including today and returns how invested to be tomorrow, from 0 (all cash) to 1 (fully invested).
@@ -171,7 +177,7 @@ For version 2 I want to add:
 
 - running a strategy straight from a GitHub repository;
 - a GitHub Action that runs a backtest on every push;
-- a signals file (dates and positions), so a model written in any language can be tested.
+- a command line version of the walk forward tool (for now it is a script in `experiments/strategies`).
 
 ## Contributing
 
