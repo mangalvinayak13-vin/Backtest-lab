@@ -2,6 +2,20 @@
 
 My log of every change and why, newest first.
 
+## 5 Dec 2026: a new picture at the top of the readme
+
+What I did: replaced the report screenshot at the top of the README with `docs/scoreboard.png`, a bar chart of all 49 strategies against simply holding the NIFTY 50 from 2018 to 2024.
+
+Why: the scoreboard shows what the project found in one picture. On real NIFTY 50 prices with Indian costs, 0 of 49 beat holding. The closest was `ema-crossover`, with 12.15% a year against 12.30% for holding.
+
+Files: `README.md`, `docs/scoreboard.png`, `PROGRESS.md`. `docs/report.png` stays in the repository because older entries here mention it.
+
+Try it: open the README on GitHub.
+
+Checks: the repository rules test passes.
+
+Still open: nothing for this part.
+
 ## 4 Dec 2026: notes brought up to date
 
 What I did: updated the notes after adding the new strategies.

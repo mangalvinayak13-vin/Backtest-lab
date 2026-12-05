@@ -6,7 +6,9 @@ An honest, India-aware backtester for daily prices, as a small Python library an
 ![python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-green)
 
-![A backtestlab report](docs/report.png)
+![49 strategies against simply holding the NIFTY 50, 2018 to 2024](docs/scoreboard.png)
+
+49 strategies at their textbook settings against simply holding the NIFTY 50, on real daily prices from 2018 to 2024, with Indian trading costs. None of them beat holding.
 
 ## Why I built it
 
