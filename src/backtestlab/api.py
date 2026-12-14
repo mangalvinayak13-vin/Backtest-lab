@@ -3,6 +3,7 @@ from importlib.metadata import version
 from backtestlab import presets as presets
 from backtestlab.backtest import runBacktest as runBacktest
 from backtestlab.csvsource import loadCsv as loadCsv
+from backtestlab.errors import AIError as AIError
 from backtestlab.errors import BacktestLabError as BacktestLabError
 from backtestlab.errors import DataError as DataError
 from backtestlab.errors import SettingsError as SettingsError

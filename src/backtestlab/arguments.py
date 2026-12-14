@@ -108,6 +108,21 @@ def parseOptions(arguments: list[str], names: OptionNames = RUNOPTIONS) -> Optio
     return Options(values, repeated, frozenset(flags))
 
 
+CHATOPTIONS = OptionNames(
+    (
+        "--csv",
+        "--idea",
+        "--model",
+        "--preset",
+        "--date-format",
+        "--output",
+        "--folder",
+    ),
+    ("--context",),
+    ("--yes",),
+)
+
+
 # a whole number from an option, or None when it was not given
 def wholeNumber(options: Options, name: str) -> int | None:
     text = options.get(name)

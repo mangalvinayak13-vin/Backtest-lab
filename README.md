@@ -82,6 +82,33 @@ backtestlab walkforward --csv data/sampleprices.csv --strategy ma-crossover --gr
 
 Each `--grid` is a setting and the values to try, separated by `/`. The command prints a table of the folds, the stitched unseen result next to holding, and warnings. `--pick best|plateau`, `--objective sharpe|calmar|annualised|total`, `--anchored`, `--holdout BARS`, `--preset india` and `--out FILE` change how it works.
 
+## Describe a strategy in plain words
+
+Not everyone writes Python. `backtestlab chat` takes a strategy described in plain words, has Google's Gemini write the code, checks it, runs it and shows the result:
+
+```
+backtestlab chat --csv data/sampleprices.csv
+```
+
+It asks for your own Gemini API key (a free one is at https://aistudio.google.com/api-keys). The key is typed hidden, kept only while the command runs, sent only to Google in a request header, and never saved, printed or put in an error message. Then you type the idea, for example "buy when the price closes above its 50 day average and the RSI is under 70, and go to cash when it falls below the average". You can also pass it with `--idea "..."`.
+
+What happens next:
+
+1. Gemini writes a strategy file and a short explanation in plain words.
+2. The code is checked before it runs. Only a short list of imports is allowed, no files, no network, no `eval`, and every name must be plain letters and digits. A look ahead test cuts the prices short and rejects the code if its early decisions change, which catches a rule that peeks at tomorrow. If a check fails, the problem is sent back to Gemini, up to three tries.
+3. You read the code. It runs only after you say yes (`--yes` skips the question).
+4. It runs on your prices with costs, the report is written, and the strategy is saved in `mystrategies/`, so `backtestlab run --strategy-file mystrategies/NAME.py` repeats it without any AI.
+5. You can type a change ("make it slower", "add a stop") and it writes the next version, knowing how the last one did.
+
+For a messy project with many parts, point it at the files with `--context path` (a file or a folder, repeatable). It reads text files such as notes, readmes and code, skips anything that looks like a secret or data, hides anything shaped like an API key, shows you the list, and sends it only after you say yes. Gemini then picks out one rule that can be tested and says what it left out. Plain words and a half formed idea work too. A rule that needs things this tool doesn't have, like a trained model or news, comes out as a simpler stand in, and the explanation says so.
+
+Limits to know about:
+
+- Your idea, your notes and the code go to Google with your key. Free keys have daily limits.
+- The code check is a safety net, not a sandbox. It stops the usual dangers, but you should still read the code before you say yes. Notes copied from the internet can try to tell the model what to do, which is why the model is told to treat them as material to read, and why you see the code first.
+- Gemini can misread an idea. The explanation tells you what it understood, and the result is only as good as the rule it wrote.
+- The strategies are long only, one asset, daily prices, like every other strategy here.
+
 ## Using your own strategy file and GitHub
 
 A strategy can live in its own Python file, and you pass it with `--strategy-file`:

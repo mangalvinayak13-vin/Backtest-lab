@@ -2,20 +2,19 @@ import shlex
 import sys
 from dataclasses import replace
 from datetime import date, timedelta
-from pathlib import Path
 from typing import Any
 
 from backtestlab.api import VERSION
 from backtestlab.arguments import Options, parseOptions, wholeNumber
 from backtestlab.backtest import BacktestResult, runBacktest
+from backtestlab.chatcommand import chatCommand
 from backtestlab.csvsource import loadCsv, saveCsv
 from backtestlab.dates import parseDay
 from backtestlab.errors import BacktestLabError, DataError, SettingsError
-from backtestlab.gate import gateFailures, readGate, reportGate
+from backtestlab.gate import readGate
+from backtestlab.outputfiles import checkGate, outputPaths, saveOutputs, writeFailure
 from backtestlab.presets import DEFAULT, INDIA
 from backtestlab.prices import PriceData
-from backtestlab.report import writeReport
-from backtestlab.resultsfile import writeResultsFile
 from backtestlab.runwarning import RunWarning
 from backtestlab.settings import Settings
 from backtestlab.strategies import REGISTRY, buildStrategy, describeParameters
@@ -45,6 +44,8 @@ HELPLINES = (
     "  backtestlab walkforward --csv PATH --strategy NAME --grid NAME=A/B/C [--grid ...]",
     "                  [--train BARS] [--test BARS] [--objective NAME] [--pick plateau|best]",
     "                  [--anchored] [--holdout BARS] [--preset default|india] [--out FILE]",
+    "  backtestlab chat --csv PATH [--idea TEXT] [--context FILE|FOLDER ...] [--yes]",
+    "                  (describe a strategy in plain words; Gemini writes it with your own key)",
     "  backtestlab strategies",
     "  backtestlab --version",
     "  backtestlab --help",
@@ -183,26 +184,6 @@ def loadBenchmark(
         )
 
 
-# the report path and the results path next to it
-def outputPaths(options: Options) -> tuple[Path, Path]:
-    report = Path(options.get("--output") or "report.html")
-    # lower case too, because some computers treat res.JSON and res.json as one file
-    if report.suffix.lower() == ".json":
-        raise SettingsError(
-            "--output is the name of the HTML report, so it can't end in .json. Use a name "
-            "such as report.html, and the .json file is written next to it."
-        )
-    return report, report.parent / f"{report.stem}.json"
-
-
-# the error for a file that could not be written
-def writeFailure(path: str | Path, error: OSError) -> SettingsError:
-    return SettingsError(
-        f"could not write {path} ({error.strerror}). Check that it is a file you can "
-        "write to, and not a folder."
-    )
-
-
 # run one backtest from the command line and write both files
 def runCommand(arguments: list[str]) -> int:
     if "--help" in arguments or "-h" in arguments:
@@ -229,27 +210,6 @@ def pinArguments(arguments: list[str], options: Options, pinned: str | None) -> 
     return [pinned if word == repo else word.replace(repo, pinned) for word in arguments]
 
 
-# write the report and then the results file, naming the one that fails
-def saveOutputs(result: BacktestResult, report: Path, results: Path, command: str) -> None:
-    try:
-        writeReport(result, report, command)
-    except OSError as error:
-        raise writeFailure(report, error) from error
-    try:
-        writeResultsFile(result, results)
-    except OSError as error:
-        raise writeFailure(results, error) from error
-
-
-# the exit code from --min-sharpe and --beat-holding, 0 when there were none or all were met
-def checkGate(result: BacktestResult, options: Options) -> int:
-    metrics, hold = result.strategyRun.metrics, result.holdRun.metrics
-    failures = gateFailures(
-        metrics.sharpeRatio, metrics.totalReturn, hold.totalReturn, readGate(options)
-    )
-    return reportGate(failures)
-
-
 # write both files, then print what happened
 def writeOutputs(result: BacktestResult, options: Options, arguments: list[str]) -> int:
     report, results = outputPaths(options)
@@ -270,6 +230,8 @@ def chooseCommand(arguments: list[str]) -> int:
         return showStrategies()
     if arguments[0] == "run":
         return runCommand(arguments[1:])
+    if arguments[0] == "chat":
+        return chatCommand(arguments[1:])
     if arguments[0] == "walkforward":
         return walkforwardCommand(arguments[1:])
     raise SettingsError(f"unknown command or option '{arguments[0]}'. Try backtestlab --help")

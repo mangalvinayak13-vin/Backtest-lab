@@ -16,3 +16,8 @@ class StrategyError(BacktestLabError):
 # a setting or a command line option is wrong
 class SettingsError(BacktestLabError):
     pass
+
+
+# the AI service could not be reached, refused the key, or gave no usable answer
+class AIError(BacktestLabError):
+    pass

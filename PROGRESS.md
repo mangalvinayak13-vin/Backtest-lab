@@ -2,6 +2,22 @@
 
 My log of every change and why, newest first.
 
+## 14 Dec 2026: chat, a strategy in plain words
+
+What I did: added `backtestlab chat`. You describe a strategy in plain words (or point it at your notes and files with `--context`), Gemini writes the strategy file, and the program checks it, shows it, runs it and saves it. You can then ask for changes. The key is asked for in the terminal, hidden, used for that run only and never saved, which is how the prompt injection playground handles its Gemini key (bring your own key, sent in a header, not stored or logged, and removed from error messages).
+
+Why: not everyone can write the Python for a strategy, and a project like my Dheston repo has too many parts to turn into one strategy by hand.
+
+How it is kept safe: `codecheck.py` only lets a short list of imports through and refuses file, system and eval calls and any name with an underscore. `lookahead.py` cuts the prices and rejects code whose early decisions change. If a check fails, the problem goes back to the model, three tries at most. Nothing runs until I say yes, and notes are listed and sent only after a yes. Files that look like secrets are skipped and key shaped text is removed.
+
+Files: new `chatcommand.py`, `gemini.py`, `aiprompt.py`, `aistrategy.py`, `codecheck.py`, `lookahead.py`, `contextfiles.py`, `outputfiles.py` (moved out of `cli.py`), and seven test files with a fake Gemini, so no test uses the network or a key. Changed: `arguments.py`, `cli.py`, `errors.py` (`AIError`), `api.py`, `pyproject.toml`, the README and `HOW-IT-WORKS.md`.
+
+What I found: Gemini's REST interface uses camelCase names, so it can be called with the standard library and no underscores. The usual environment variable for the key has underscores, so the key is typed in instead. A name check of letters and digits only also removes the double underscore tricks, with no need to write the character.
+
+Checks: `python scripts/check.py` passes, 765 tests. I could not try it against the real Gemini service, because that needs a key, so the first real run is still to do.
+
+Still open: the code check is a safety net and not a sandbox. Only Gemini is supported. `CLAUDE.md` does not mention this command and only I can change it.
+
 ## 14 Dec 2026: pasting a GitHub link
 
 What I did: `--strategy-repo` now takes a link pasted from GitHub, such as `https://github.com/owner/name/blob/main/mystrategy.py`, so `--strategy-file` can be left out. A link to a repository or folder loads `strategy.py` from the top folder, and if that is missing the error lists the python files there. The report saves the link at the full commit.
@@ -445,6 +461,7 @@ Still open:
 
 - Check every source and default setting in `experiments/strategies/STRATEGIES.md` against the original, one strategy per commit (the `ewmac` scalars are done).
 - A walk forward that takes a plain `Strategy` and not only a `VectorStrategy`, and works with `--ticker`.
+- Other model providers for `chat`, and a way to run the written code in a real sandbox.
 - Writing the action's numbers to the job summary page, which needs a variable with underscores in its name.
 - Portfolios and the cross sectional strategies from the plan (momentum ranking, dual momentum, risk parity), which need a multi asset engine.
 - Stops and entries that fill inside the bar, which need intraday prices or a rule for gaps.

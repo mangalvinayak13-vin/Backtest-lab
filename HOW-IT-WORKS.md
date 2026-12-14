@@ -92,6 +92,14 @@ Version 2 added these:
 - `strategysource.py`: picks the strategy for both commands, from the registry, from a file or from a repository. It also stops the options that don't fit together.
 - `userstrategy.py`: loads a strategy class from a Python file. It runs the file as a module, finds the classes that extend `Strategy`, and turns any crash into one `StrategyError`.
 - `repofetch.py`: reads a pasted GitHub link or `owner/name@ref`, then fetches one commit of a GitHub repository into a temporary folder with `git init`, `git fetch --depth 1` and `git checkout`, and returns the full commit hash. The folder is deleted when the run ends. Git is told not to ask for a password, so a private repository fails with an error.
+- `chatcommand.py`: the `backtestlab chat` command. It asks for the key without showing it, picks a model, reads the idea, asks `aistrategy.py` for code, shows it, runs it after a yes, saves it, and loops on change requests.
+- `gemini.py`: talks to Google's Gemini over plain HTTPS with the standard library. The key goes in a request header. Every failure becomes one sentence, and the key is never put in a message.
+- `aiprompt.py`: the instructions for the model and the messages sent to it.
+- `aistrategy.py`: asks the model until the code passes every check, sending the problem back each time, at most three tries.
+- `codecheck.py`: reads the code as a syntax tree before it is run. Imports are limited to a short list, file and system calls are refused, and every name must be plain letters and digits, which also blocks the double underscore tricks.
+- `lookahead.py`: cuts the prices at three points and checks that the earlier targets do not change. A rule that looks at later prices fails this.
+- `contextfiles.py`: reads the notes for `--context` while skipping secrets, data and hidden folders, and hides anything shaped like a key.
+- `outputfiles.py`: writes the report and results files and the exit code from the limits, shared by `run` and `chat`.
 - `gate.py`: the `--min-sharpe` and `--beat-holding` limits, and the exit code 2.
 - `action.yml`: the GitHub Action, a short shell script around the command.
 
@@ -219,7 +227,7 @@ Then run it with `runBacktest(prices, AboveAverage(window=100))`. The full versi
 - The settings and sources of the 50 extra strategies are written from memory. `experiments/strategies/FINDINGS.md` names the ones I am least sure of, and only some are checked (Faber, the cumulative RSI levels and the `ewmac` scalars).
 - Stops, targets and time exits look at the close and sell at the next open, so a gap can go past the stop price. They do not model a stop that fills during the day.
 - Rules with an entry and an exit start flat on the first day of the test. With `--start` later than the warm-up, a trade that a rule would already have been in is not carried in.
-- The walk forward command only works on a CSV file and on strategies that extend `VectorStrategy`. Running a strategy file or a repository runs that code on your computer, so it needs trust. The study behind `FINDINGS.md` covers only the saved NSE files in `experiments/crossover`.
+- The chat command needs a Gemini key, sends text to Google, and runs code a model wrote, so it asks before it runs anything. The code check is a safety net and not a sandbox. The walk forward command only works on a CSV file and on strategies that extend `VectorStrategy`. Running a strategy file or a repository runs that code on your computer, so it needs trust. The study behind `FINDINGS.md` covers only the saved NSE files in `experiments/crossover`.
 
 ## 11. Python ideas used in this project
 
