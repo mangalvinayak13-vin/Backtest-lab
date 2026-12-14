@@ -81,7 +81,7 @@ def testStatusErrors(monkeypatch: pytest.MonkeyPatch, failure: int, words: str) 
 # a network failure, a timeout and a broken answer are plain errors too
 def testOtherFailures(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, [urllib.error.URLError("down"), TimeoutError()])
-    with pytest.raises(AIError, match="could not reach Gemini"):
+    with pytest.raises(AIError, match=r"could not reach Gemini \(down\)"):
         gemini.listModels(KEY)
     with pytest.raises(AIError, match="could not reach Gemini"):
         gemini.listModels(KEY)
@@ -108,3 +108,13 @@ def testOpenUrlReadsTheAnswer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "urlopen", fakeOpen)
     assert gemini.openUrl(urllib.request.Request("https://x"), 7) == b"{}"
     assert waited == [7]
+
+
+# a certificate problem says what it is and how to fix it on a Mac
+def testCertificateHint(monkeypatch: pytest.MonkeyPatch) -> None:
+    problem = urllib.error.URLError(
+        "certificate verify failed: unable to get local issuer certificate"
+    )
+    install(monkeypatch, [problem])
+    with pytest.raises(AIError, match=r"Install Certificates\.command"):
+        gemini.listModels(KEY)

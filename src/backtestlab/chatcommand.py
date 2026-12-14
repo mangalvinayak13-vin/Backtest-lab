@@ -6,13 +6,17 @@ from backtestlab.aistrategy import MadeStrategy, Turns, makeStrategy
 from backtestlab.arguments import CHATOPTIONS, Options, parseOptions
 from backtestlab.backtest import BacktestResult, runBacktest
 from backtestlab.contextfiles import Gathered, gatherContext
-from backtestlab.csvsource import loadCsv
+from backtestlab.csvsource import loadCsv, saveCsv
+from backtestlab.downloadwindow import downloadDates
 from backtestlab.errors import AIError, SettingsError
 from backtestlab.gemini import KEYPAGE, chooseModel, generate, listModels
 from backtestlab.outputfiles import outputPaths, saveOutputs
 from backtestlab.prices import PriceData
 from backtestlab.terminal import runLines
 from backtestlab.walkforwardcommand import pickPreset
+from backtestlab.yahoosource import downloadPrices
+
+HISTORYBARS = 300
 
 CHATHELP = (
     "backtestlab chat: describe a strategy in plain words and let Gemini write it",
@@ -22,7 +26,9 @@ CHATHELP = (
     "--context) are sent to Google with that key. Free keys have daily limits.",
     "",
     "Usage:",
-    "  backtestlab chat --csv PATH [--idea TEXT] [--context FILE|FOLDER ...] [--model NAME]",
+    "  backtestlab chat (--csv PATH | --ticker SYMBOL [--start DATE] [--end DATE]",
+    "                   [--save-data PATH])",
+    "                   [--idea TEXT] [--context FILE|FOLDER ...] [--model NAME]",
     "                   [--preset default|india] [--output report.html] [--folder DIR] [--yes]",
     "",
     "The model writes a strategy file. You read it, say yes, and it is checked for look ahead,",
@@ -90,7 +96,9 @@ def showNotes(gathered: Gathered) -> None:
 
 # ask for the key and pick the model, which also shows early if the key is wrong
 def connect(options: Options) -> tuple[str, str]:
-    key = readSecret("Gemini API key (typed hidden, not saved): ").strip()
+    key = readSecret(
+        "Paste your Gemini API key (nothing shows while you paste, it is not saved): "
+    ).strip()
     if not key:
         raise AIError(f"no key was given. Get a free one at {KEYPAGE}.")
     chosen = options.get("--model") or chooseModel(listModels(key))
@@ -117,10 +125,36 @@ def saveStrategy(made: MadeStrategy, folder: Path) -> Path:
     return path
 
 
+# the prices from the file or from Yahoo, and the start and end dates to test between
+def loadChatPrices(options: Options) -> tuple[PriceData, str | None, str | None]:
+    csvPath, ticker = options.get("--csv"), options.get("--ticker")
+    if (csvPath is None) == (ticker is None):
+        raise SettingsError("give exactly one of --csv and --ticker.")
+    if csvPath is not None:
+        if options.get("--save-data") is not None:
+            raise SettingsError("--save-data only works with --ticker.")
+        return loadCsv(csvPath, options.get("--date-format")), None, None
+    start, end = downloadDates(options.get("--start"), options.get("--end"))
+    print(f"Downloading {ticker} from Yahoo Finance")
+    prices = downloadPrices(ticker or "", start, end, historyBars=HISTORYBARS)
+    savePath = options.get("--save-data")
+    if savePath is not None:
+        try:
+            saveCsv(prices, savePath)
+        except OSError as error:
+            raise SettingsError(
+                f"could not save the prices in {savePath}: {error.strerror}."
+            ) from error
+        print(f"Saved the prices to {savePath}")
+    return prices, start, end
+
+
 # run the strategy, write the report and results files, and give the result
-def runMade(made: MadeStrategy, prices: PriceData, options: Options) -> BacktestResult:
+def runMade(
+    made: MadeStrategy, prices: PriceData, options: Options, window: tuple[str | None, str | None]
+) -> BacktestResult:
     strategy = made.strategyClass()
-    result = runBacktest(prices, strategy, pickPreset(options))
+    result = runBacktest(prices, strategy, pickPreset(options), window[0], window[1])
     report, results = outputPaths(options)
     saveOutputs(result, report, results, f"backtestlab chat --csv {options.get('--csv')}")
     print("\n".join(runLines(result, str(report), str(results))))
@@ -139,7 +173,14 @@ def resultText(result: BacktestResult) -> str:
 
 
 # the talk: write, show, run and save, then ask for changes until the user is done
-def converse(options: Options, prices: PriceData, key: str, model: str, turns: Turns) -> int:
+def converse(
+    options: Options,
+    prices: PriceData,
+    window: tuple[str | None, str | None],
+    connection: tuple[str, str],
+    turns: Turns,
+) -> int:
+    key, model = connection
     folder = Path(options.get("--folder") or "mystrategies")
 
     def send(conversation: Turns) -> str:
@@ -151,7 +192,7 @@ def converse(options: Options, prices: PriceData, key: str, model: str, turns: T
         if not confirm("Run this code on your computer?", options):
             print("Not run and not saved.")
             return 0
-        result = runMade(made, prices, options)
+        result = runMade(made, prices, options, window)
         print(f"Saved the strategy as {saveStrategy(made, folder)}")
         change = readLine("\nChange anything? Type it, or press Enter to finish: ").strip()
         if not change:
@@ -165,12 +206,9 @@ def chatCommand(arguments: list[str]) -> int:
         print("\n".join(CHATHELP))
         return 0
     options = parseOptions(arguments, CHATOPTIONS)
-    csvPath = options.get("--csv")
-    if csvPath is None:
-        raise SettingsError("--csv is needed, the price file to test on.")
-    prices = loadCsv(csvPath, options.get("--date-format"))
     outputPaths(options)
     pickPreset(options)
+    prices, start, end = loadChatPrices(options)
     key, model = connect(options)
     idea = options.get("--idea") or readIdea()
     if not idea.strip():
@@ -179,4 +217,4 @@ def chatCommand(arguments: list[str]) -> int:
     first = firstMessage(
         idea, readNotes(options), len(days), days[0].date().isoformat(), days[-1].date().isoformat()
     )
-    return converse(options, prices, key, model, [("user", first)])
+    return converse(options, prices, (start, end), (key, model), [("user", first)])

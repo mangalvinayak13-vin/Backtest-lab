@@ -34,6 +34,20 @@ def explainStatus(code: int) -> str:
     return f"Gemini had a problem (code {code}). Try again in a moment."
 
 
+# the plain sentence for a failure to connect, with the real reason and a hint for the usual ones
+def explainNetwork(error: Exception) -> str:
+    reason = str(getattr(error, "reason", error)) or "no details"
+    if "CERTIFICATE" in reason.upper():
+        hint = (
+            "Python does not trust the website's certificate. On a Mac with Python from "
+            "python.org, open the Python folder in Applications and run "
+            "Install Certificates.command."
+        )
+    else:
+        hint = "Check your internet connection, VPN and firewall."
+    return f"could not reach Gemini ({reason}). {hint}"
+
+
 # send one request with the key in a header, and read the answer as JSON
 def fetchJson(key: str, url: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
     data = None if body is None else json.dumps(body).encode("utf-8")
@@ -43,8 +57,8 @@ def fetchJson(key: str, url: str, body: dict[str, Any] | None = None) -> dict[st
         answer: dict[str, Any] = json.loads(openUrl(request, SECONDS))
     except urllib.error.HTTPError as error:
         raise AIError(explainStatus(error.code)) from None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise AIError("could not reach Gemini. Check your internet connection.") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise AIError(explainNetwork(error)) from None
     except ValueError:
         raise AIError("Gemini sent an answer that could not be read.") from None
     return answer

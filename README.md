@@ -88,9 +88,10 @@ Not everyone writes Python. `backtestlab chat` takes a strategy described in pla
 
 ```
 backtestlab chat --csv data/sampleprices.csv
+backtestlab chat --ticker TCS.NS --start 2018-01-01 --end 2024-12-31 --preset india
 ```
 
-It asks for your own Gemini API key (a free one is at https://aistudio.google.com/api-keys). The key is typed hidden, kept only while the command runs, sent only to Google in a request header, and never saved, printed or put in an error message. Then you type the idea, for example "buy when the price closes above its 50 day average and the RSI is under 70, and go to cash when it falls below the average". You can also pass it with `--idea "..."`.
+With `--ticker` it downloads the prices from Yahoo Finance itself (`--save-data tcs.csv` keeps them). It asks for your own Gemini API key (a free one is at https://aistudio.google.com/api-keys). The key is typed hidden, kept only while the command runs, sent only to Google in a request header, and never saved, printed or put in an error message. Then you type the idea, for example "buy when the price closes above its 50 day average and the RSI is under 70, and go to cash when it falls below the average". You can also pass it with `--idea "..."`.
 
 What happens next:
 

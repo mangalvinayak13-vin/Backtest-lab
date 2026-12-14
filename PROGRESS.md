@@ -2,6 +2,14 @@
 
 My log of every change and why, newest first.
 
+## 14 Dec 2026: --ticker for chat
+
+What I did: `backtestlab chat` now takes `--ticker SYMBOL` with `--start`, `--end` and `--save-data`, so no price file is needed first. The download uses 300 bars of history before the start, so a strategy with a long average can still start on the first day. The ten year default moved from `cli.py` to `downloadwindow.py` so both commands share it. Chat also shows the real reason when Gemini can't be reached (for example a missing certificate on a Mac), with a hint.
+
+Files: `chatcommand.py`, `downloadwindow.py`, `arguments.py`, `cli.py`, `gemini.py`, the README, tests.
+
+Checks: `python scripts/check.py` passes.
+
 ## 14 Dec 2026: chat, a strategy in plain words
 
 What I did: added `backtestlab chat`. You describe a strategy in plain words (or point it at your notes and files with `--context`), Gemini writes the strategy file, and the program checks it, shows it, runs it and saves it. You can then ask for changes. The key is asked for in the terminal, hidden, used for that run only and never saved, which is how the prompt injection playground handles its Gemini key (bring your own key, sent in a header, not stored or logged, and removed from error messages).

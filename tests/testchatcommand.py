@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pytest
 from fakegemini import GOODREPLY, KEY, MODELS, answerWith, install, sentBody
+from vectorhelpers import randomBars
 
 from backtestlab import chatcommand
 from backtestlab.aistrategy import MadeStrategy
 from backtestlab.chatcommand import readIdea, readLine, saveStrategy
 from backtestlab.cli import main
+from backtestlab.prices import PriceData
 
 SAMPLE = "data/sampleprices.csv"
 
@@ -175,9 +177,9 @@ def testMistakes(
 # a missing csv, a wrong option and the help text
 def testCsvOptionsAndHelp(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["chat", "--idea", "x"]) == 1
-    assert "--csv is needed" in capsys.readouterr().err
-    assert main(["chat", "--ticker", "X"]) == 1
-    assert "unknown option '--ticker'" in capsys.readouterr().err
+    assert "exactly one of --csv and --ticker" in capsys.readouterr().err
+    assert main(["chat", "--bogus", "X"]) == 1
+    assert "unknown option '--bogus'" in capsys.readouterr().err
     assert main(["chat", "--help"]) == 0
     out = capsys.readouterr().out
     assert "typed hidden" in out
@@ -221,3 +223,63 @@ def testServiceErrorIsPlain(
     err = capsys.readouterr().err
     assert "could not reach Gemini" in err
     assert KEY not in err
+
+
+# a ticker is downloaded for the asked dates, saved when asked, and tested between those dates
+def testTickerIsDownloadedAndSaved(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    workdir: Path,
+) -> None:
+    asked: list[tuple[str, str, str, int]] = []
+
+    def fakeDownload(ticker: str, start: str, end: str, historyBars: int = 0) -> PriceData:
+        asked.append((ticker, start, end, historyBars))
+        return randomBars(5, 600)
+
+    monkeypatch.setattr(chatcommand, "downloadPrices", fakeDownload)
+    install(monkeypatch, [MODELS, answerWith(GOODREPLY)])
+    typing(monkeypatch, KEY, [])
+    saved = workdir / "tcs.csv"
+    extra = ["--ticker", "TCS.NS", "--start", "2020-01-01", "--end", "2021-06-30"]
+    arguments = [
+        "chat",
+        *basic(workdir, "--idea", "trend", "--yes", "--save-data", str(saved)),
+        *extra,
+    ]
+    arguments = [word for word in arguments if word not in ("--csv", SAMPLE)]
+    assert main(arguments) == 0
+    assert asked == [("TCS.NS", "2020-01-01", "2021-06-30", chatcommand.HISTORYBARS)]
+    assert saved.exists()
+    out = capsys.readouterr().out
+    assert "Downloading TCS.NS from Yahoo Finance" in out
+    assert "Saved the prices to" in out
+
+
+# a ticker with no dates uses the last ten years, and a download that can't be saved is an error
+def testTickerDefaultsAndSaveFailure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], workdir: Path
+) -> None:
+    asked: list[tuple[str, str, str, int]] = []
+
+    def fakeDownload(ticker: str, start: str, end: str, historyBars: int = 0) -> PriceData:
+        asked.append((ticker, start, end, historyBars))
+        return randomBars(5, 600)
+
+    monkeypatch.setattr(chatcommand, "downloadPrices", fakeDownload)
+    typing(monkeypatch, KEY, [])
+    arguments = ["chat", "--ticker", "X", "--idea", "x", "--save-data", str(workdir)]
+    assert main(arguments) == 1
+    assert "could not save the prices" in capsys.readouterr().err
+    assert int(asked[0][2][:4]) - int(asked[0][1][:4]) in (9, 10)
+
+
+# both sources or --save-data with a file are mistakes
+def testSourceMistakes(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, pytestconfig: pytest.Config
+) -> None:
+    monkeypatch.chdir(pytestconfig.rootpath)
+    assert main(["chat", "--csv", SAMPLE, "--ticker", "X", "--idea", "x"]) == 1
+    assert "exactly one of --csv and --ticker" in capsys.readouterr().err
+    assert main(["chat", "--csv", SAMPLE, "--save-data", "a.csv", "--idea", "x"]) == 1
+    assert "--save-data only works with --ticker" in capsys.readouterr().err

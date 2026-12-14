@@ -1,7 +1,6 @@
 import shlex
 import sys
 from dataclasses import replace
-from datetime import date, timedelta
 from typing import Any
 
 from backtestlab.api import VERSION
@@ -9,7 +8,7 @@ from backtestlab.arguments import Options, parseOptions, wholeNumber
 from backtestlab.backtest import BacktestResult, runBacktest
 from backtestlab.chatcommand import chatCommand
 from backtestlab.csvsource import loadCsv, saveCsv
-from backtestlab.dates import parseDay
+from backtestlab.downloadwindow import downloadDates
 from backtestlab.errors import BacktestLabError, DataError, SettingsError
 from backtestlab.gate import readGate
 from backtestlab.outputfiles import checkGate, outputPaths, saveOutputs, writeFailure
@@ -25,7 +24,6 @@ from backtestlab.walkforwardcommand import walkforwardCommand
 from backtestlab.yahoosource import downloadPrices
 
 PRESETS = {"default": DEFAULT, "india": INDIA}
-TENYEARS = timedelta(days=3652)
 HELPLINES = (
     "backtestlab: an honest backtester for daily prices",
     "",
@@ -132,13 +130,6 @@ def checkCombinations(options: Options) -> None:
     readGate(options)
 
 
-# the start and end dates for a download: by default the last ten years up to today
-def downloadDates(options: Options) -> tuple[str, str]:
-    end = options.get("--end") or date.today().isoformat()
-    tenYearsBefore = (parseDay(end, "end") - TENYEARS).isoformat()
-    return options.get("--start") or tenYearsBefore, end
-
-
 # load the prices from the file or from Yahoo, saving a download when asked
 def loadPrices(options: Options, strategy: Strategy) -> tuple[PriceData, str | None, str | None]:
     csvPath = options.get("--csv")
@@ -150,7 +141,7 @@ def loadPrices(options: Options, strategy: Strategy) -> tuple[PriceData, str | N
             options.get("--end"),
         )
     ticker = options.get("--ticker") or ""
-    start, end = downloadDates(options)
+    start, end = downloadDates(options.get("--start"), options.get("--end"))
     print(f"Downloading {ticker} from Yahoo Finance")
     prices = downloadPrices(ticker, start, end, historyBars=strategy.warmupBars)
     savePath = options.get("--save-data")

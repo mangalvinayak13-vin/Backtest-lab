@@ -111,6 +111,10 @@ def parseOptions(arguments: list[str], names: OptionNames = RUNOPTIONS) -> Optio
 CHATOPTIONS = OptionNames(
     (
         "--csv",
+        "--ticker",
+        "--start",
+        "--end",
+        "--save-data",
         "--idea",
         "--model",
         "--preset",
