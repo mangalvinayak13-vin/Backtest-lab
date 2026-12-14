@@ -283,3 +283,32 @@ def testSourceMistakes(
     assert "exactly one of --csv and --ticker" in capsys.readouterr().err
     assert main(["chat", "--csv", SAMPLE, "--save-data", "a.csv", "--idea", "x"]) == 1
     assert "--save-data only works with --ticker" in capsys.readouterr().err
+
+
+# a stray empty Enter does not cancel the run: the question is asked again
+def testQuestionIsAskedAgainOnAnEmptyAnswer(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pytestconfig: pytest.Config,
+    workdir: Path,
+) -> None:
+    monkeypatch.chdir(pytestconfig.rootpath)
+    install(monkeypatch, [MODELS, answerWith(GOODREPLY)])
+    typing(monkeypatch, KEY, ["", "maybe", "y", ""])
+    assert main(["chat", *basic(workdir, "--idea", "trend")]) == 0
+    assert capsys.readouterr().out.count("Please type y or n") == 2
+    assert (workdir / "report.html").exists()
+
+
+# three unclear answers count as no
+def testUnclearAnswersMeanNo(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pytestconfig: pytest.Config,
+    workdir: Path,
+) -> None:
+    monkeypatch.chdir(pytestconfig.rootpath)
+    install(monkeypatch, [MODELS, answerWith(GOODREPLY)])
+    typing(monkeypatch, KEY, ["", "", ""])
+    assert main(["chat", *basic(workdir, "--idea", "trend")]) == 0
+    assert "Not run and not saved" in capsys.readouterr().out

@@ -54,7 +54,8 @@ def readSecret(prompt: str) -> str:
 
 # the idea typed in the terminal: lines until an empty one, so long text can be pasted
 def readIdea() -> str:
-    print("Describe the strategy in plain words. Press Enter on an empty line when done.")
+    print("Describe the strategy in plain words.")
+    print("When you are done, press Enter once more on an empty line to send it.")
     lines: list[str] = []
     while True:
         line = readLine("> ")
@@ -64,11 +65,19 @@ def readIdea() -> str:
     return "\n".join(lines)
 
 
-# ask a yes or no question, always yes with --yes
+# ask a yes or no question, always yes with --yes, and ask again when the answer is unclear
 def confirm(question: str, options: Options) -> bool:
     if "--yes" in options.flags:
         return True
-    return readLine(f"{question} [y/N] ").strip().lower().startswith("y")
+    for attempt in range(3):
+        answer = readLine(f"{question} [y/n] ").strip().lower()
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        if attempt < 2:
+            print("Please type y or n and press Enter.")
+    return False
 
 
 # the notes from --context, shown by name and sent only after a yes
@@ -184,6 +193,7 @@ def converse(
     folder = Path(options.get("--folder") or "mystrategies")
 
     def send(conversation: Turns) -> str:
+        print("Asking Gemini, this can take up to a minute...")
         return generate(key, model, SYSTEM, conversation)
 
     while True:
