@@ -1,11 +1,12 @@
 import io
+import time
 import urllib.error
 import urllib.request
 from email.message import Message
 from typing import Any
 
 import pytest
-from fakegemini import KEY, install, sentBody
+from fakegemini import KEY, MODELS, install, sentBody
 
 from backtestlab import gemini
 from backtestlab.errors import AIError
@@ -67,7 +68,7 @@ def testEmptyAnswer(monkeypatch: pytest.MonkeyPatch, answer: dict[str, Any]) -> 
         (400, "did not accept"),
         (404, "does not know that model"),
         (429, "free limit"),
-        (500, "had a problem"),
+        (418, "had a problem"),
     ],
 )
 def testStatusErrors(monkeypatch: pytest.MonkeyPatch, failure: int, words: str) -> None:
@@ -118,3 +119,28 @@ def testCertificateHint(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, [problem])
     with pytest.raises(AIError, match=r"Install Certificates\.command"):
         gemini.listModels(KEY)
+
+
+# a busy service is waited out: it is asked again after each wait, and then the answer is used
+def testBusyServiceIsRetried(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    waited: list[float] = []
+    monkeypatch.setattr(time, "sleep", waited.append)
+    busy = urllib.error.HTTPError("https://x", 503, "busy", Message(), io.BytesIO(b""))
+    requests = install(monkeypatch, [busy, busy, {"models": MODELS["models"]}])
+    assert gemini.listModels(KEY) == ["gemini-9-flash"]
+    assert waited == [3, 8]
+    assert len(requests) == 3
+    assert "Gemini is busy (code 503), trying again in 3 seconds" in capsys.readouterr().out
+
+
+# a service that stays busy gives up after the waits with a plain sentence
+def testBusyForeverGivesUp(monkeypatch: pytest.MonkeyPatch) -> None:
+    waited: list[float] = []
+    monkeypatch.setattr(time, "sleep", waited.append)
+    busy = urllib.error.HTTPError("https://x", 503, "busy", Message(), io.BytesIO(b""))
+    install(monkeypatch, [busy, busy, busy, busy])
+    with pytest.raises(AIError, match=r"Gemini is busy \(code 503\), even after waiting"):
+        gemini.listModels(KEY)
+    assert waited == [3, 8, 15]

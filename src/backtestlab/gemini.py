@@ -1,6 +1,8 @@
 import json
+import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from typing import Any
 
 from backtestlab.errors import AIError
@@ -8,6 +10,8 @@ from backtestlab.errors import AIError
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 SECONDS = 120
 ODDKINDS = ("embed", "image", "tts", "audio", "live", "robotics", "vision")
+BUSYCODES = (500, 502, 503, 504)
+WAITS = (3, 8, 15)
 KEYPAGE = "https://aistudio.google.com/api-keys"
 
 
@@ -31,6 +35,8 @@ def explainStatus(code: int) -> str:
         return "Gemini does not know that model. Run again without --model to pick one."
     if code == 429:
         return "Gemini says you used up the free limit for now. Wait a minute and try again."
+    if code == 503:
+        return "Gemini is busy (code 503), even after waiting. Try again in a few minutes."
     return f"Gemini had a problem (code {code}). Try again in a moment."
 
 
@@ -48,20 +54,39 @@ def explainNetwork(error: Exception) -> str:
     return f"could not reach Gemini ({reason}). {hint}"
 
 
-# send one request with the key in a header, and read the answer as JSON
-def fetchJson(key: str, url: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+# send one request once, with the key in a header, and read the answer as JSON
+def sendOnce(key: str, url: str, body: dict[str, Any] | None) -> dict[str, Any]:
     data = None if body is None else json.dumps(body).encode("utf-8")
     headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
     request = urllib.request.Request(url, data=data, headers=headers)
     try:
         answer: dict[str, Any] = json.loads(openUrl(request, SECONDS))
     except urllib.error.HTTPError as error:
-        raise AIError(explainStatus(error.code)) from None
+        raise ServiceBusy(error.code) from None
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise AIError(explainNetwork(error)) from None
     except ValueError:
         raise AIError("Gemini sent an answer that could not be read.") from None
     return answer
+
+
+# a busy or failing service answer, kept apart so a few of them can be waited out
+@dataclass
+class ServiceBusy(Exception):
+    code: int
+
+
+# send a request, waiting a few seconds and trying again when the service is busy
+def fetchJson(key: str, url: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    for wait in (*WAITS, None):
+        try:
+            return sendOnce(key, url, body)
+        except ServiceBusy as busy:
+            if busy.code not in BUSYCODES or wait is None:
+                raise AIError(explainStatus(busy.code)) from None
+            print(f"Gemini is busy (code {busy.code}), trying again in {wait} seconds...")
+            time.sleep(wait)
+    raise AIError("Gemini could not be reached.")
 
 
 # whether the service says this model can write text, or says nothing about it
