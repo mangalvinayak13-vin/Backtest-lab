@@ -110,6 +110,37 @@ Limits to know about:
 - Gemini can misread an idea. The explanation tells you what it understood, and the result is only as good as the rule it wrote.
 - The strategies are long only, one asset, daily prices, like every other strategy here.
 
+### Using chat, step by step
+
+1. Install it: `python3 -m pip install git+https://github.com/mangalvinayak13-vin/backtest-lab`. If your computer says `pip` is not found, `python3 -m pip` is the form that works.
+2. Get a free Gemini key at https://aistudio.google.com/api-keys. Sign in with a Google account, create a key and copy it. Treat it like a password and never put it in a file or a message.
+3. On a Mac with Python from python.org, run the certificate installer once, or the connection will fail with a certificate error. Open the Python folder in Applications and double click `Install Certificates.command`.
+4. Start the chat with prices from Yahoo Finance:
+
+   ```
+   backtestlab chat --ticker TCS.NS --start 2018-01-01 --end 2024-12-31 --preset india
+   ```
+
+   Indian stocks end in `.NS` (NSE) or `.BO` (BSE), the NIFTY 50 is `^NSEI`, and US stocks have no ending. To use your own file instead, give `--csv prices.csv`.
+5. Paste your key when it asks and press Enter. Nothing shows while you paste, and that is normal. The line `Using the model ...` means the key was accepted.
+6. Type your idea at the `>` prompt. It can be several lines. Press Enter on an empty line to send it. For example: `buy when the price closes above its 50 day average and the RSI is below 70, go to cash when it closes below the average`.
+7. Read the code that comes back. It is the actual rule that will run. Type `y` to run it, or press Enter to stop.
+8. Look at the results table next to holding. The report is `report.html`, so open it in a browser. The strategy file is saved in `mystrategies/`.
+9. When it asks `Change anything?`, type a change in words, such as `use a 100 day average`, and it writes a new version. Press Enter on an empty line to finish.
+10. Run a saved strategy again at any time, with no key and no internet apart from the prices:
+
+    ```
+    backtestlab run --csv tcs.csv --preset india --strategy-file mystrategies/NAME.py
+    ```
+
+If something goes wrong:
+
+- `could not reach Gemini` with a certificate message means step 3 is missing.
+- `Gemini did not accept the request or the key` means the key was copied wrongly or is not active. Make a new one.
+- `you used up the free limit for now` means wait a few minutes. Free keys have daily limits.
+- A download error from Yahoo is often a short block, so wait a few minutes and try again, or save the prices once with `--save-data tcs.csv` and use `--csv` after that.
+- The code was refused three times: reword the idea more simply, or say what to avoid.
+
 ## Using your own strategy file and GitHub
 
 A strategy can live in its own Python file, and you pass it with `--strategy-file`:
