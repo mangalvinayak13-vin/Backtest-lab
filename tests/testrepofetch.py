@@ -6,7 +6,13 @@ import pytest
 from backtestlab import repofetch
 from backtestlab.cli import main
 from backtestlab.errors import SettingsError
-from backtestlab.repofetch import RepoSpec, checkedOutRepo, parseRepo, pathInRepo
+from backtestlab.repofetch import (
+    RepoSpec,
+    checkedOutRepo,
+    findStrategyFile,
+    parseRepo,
+    pathInRepo,
+)
 
 STRATEGY = """
 from dataclasses import dataclass
@@ -59,12 +65,45 @@ def testParseRepo() -> None:
     assert parseRepo("https://github.com/owner/name.git@feature/x") == RepoSpec(
         "owner", "name", "feature/x"
     )
+    assert parseRepo("github.com/owner/name/") == RepoSpec("owner", "name", None)
     assert parseRepo("owner/name").address == f"{repofetch.BASEADDRESS}/owner/name.git"
+
+
+# a pasted link to a file, a folder or the repository page gives the repository, ref and file
+def testParseGithubLinks() -> None:
+    blob = parseRepo("https://github.com/owner/name/blob/main/src/mine.py")
+    assert blob == RepoSpec("owner", "name", "main", "src/mine.py")
+    assert blob.text("abc") == "https://github.com/owner/name/blob/abc/src/mine.py"
+    assert parseRepo("https://github.com/owner/name/tree/v1") == RepoSpec("owner", "name", "v1")
+    assert parseRepo("https://github.com/owner/name/tree/v1/src") == RepoSpec("owner", "name", "v1")
+    assert RepoSpec("owner", "name", None).withFile("a.py").path == "a.py"
+    assert blob.withFile("b.py") is blob
+
+
+# without a file name the top folder must hold strategy.py, or the error lists what is there
+def testFindStrategyFile(workdir: Path) -> None:
+    with pytest.raises(SettingsError, match="no python files"):
+        findStrategyFile(workdir)
+    (workdir / "mine.py").touch()
+    with pytest.raises(SettingsError, match=r"no strategy\.py in its top folder \(mine\.py\)"):
+        findStrategyFile(workdir)
+    (workdir / "strategy.py").touch()
+    assert findStrategyFile(workdir) == "strategy.py"
 
 
 # anything that is not owner/name is refused, also tries to reach outside the repository
 @pytest.mark.parametrize(
-    "text", ["name", "https://example.com/a/b", "owner/name@-x", "../x/y", "a/b/c", "o/n@a..b"]
+    "text",
+    [
+        "name",
+        "https://example.com/a/b",
+        "owner/name@-x",
+        "../x/y",
+        "a/b/c",
+        "o/n@a..b",
+        "o/n/blob",
+        "o/n/tree/m@x",
+    ],
 )
 def testParseRepoRefusesOddText(text: str) -> None:
     with pytest.raises(SettingsError, match="should look like owner/name"):
@@ -134,4 +173,23 @@ def testRunFromRepo(
     out = capsys.readouterr().out
     assert f"Using commit {fakeGithub[0]}" in out
     with output.open(encoding="utf-8") as file:
-        assert f"--strategy-repo owner/name@{fakeGithub[0]}" in file.read()
+        assert f"/owner/name/blob/{fakeGithub[0]}/mine.py" in file.read()
+
+
+# a pasted link to the file is enough, and the saved command keeps the link at the full commit
+def testRunFromPastedLink(
+    fakeGithub: tuple[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pytestconfig: pytest.Config,
+    workdir: Path,
+) -> None:
+    monkeypatch.chdir(pytestconfig.rootpath)
+    link = "https://github.com/owner/name/blob/v1/mine.py"
+    output = workdir / "report.html"
+    arguments = ["run", "--csv", "data/sampleprices.csv", "--benchmark", "none", "--trust"]
+    assert main([*arguments, "--strategy-repo", link, "--output", str(output)]) == 0
+    with output.open(encoding="utf-8") as file:
+        assert f"https://github.com/owner/name/blob/{fakeGithub[0]}/mine.py" in file.read()
+    assert main([*arguments, "--strategy-repo", "owner/name@v1"]) == 1
+    assert "no strategy.py in its top folder" in capsys.readouterr().err

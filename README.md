@@ -98,7 +98,13 @@ A strategy can also come from a GitHub repository:
 backtestlab run --csv data/sampleprices.csv --strategy-repo owner/name@v1 --strategy-file mystrategy.py --trust
 ```
 
-`owner/name@ref` takes a branch, a tag or a commit, and without `@ref` it uses the default branch. The command fetches just that commit into a temporary folder, deletes the folder afterwards and prints the commit it used. The command saved in the report names the full commit, so the run can be repeated exactly. It refuses to run unless you add `--trust`, because the repository's code runs on your computer. Only repositories on github.com work, and a private one fails with a git error.
+You can also paste a link from the GitHub page of the file, and leave out `--strategy-file`:
+
+```
+backtestlab run --csv data/sampleprices.csv --strategy-repo https://github.com/owner/name/blob/main/mystrategy.py --trust
+```
+
+A link to a repository or a folder (`.../tree/main`) works too, and then the command loads `strategy.py` from the top folder. `owner/name@ref` takes a branch, a tag or a commit, and without `@ref` it uses the default branch. The command fetches just that commit into a temporary folder, deletes the folder afterwards and prints the commit it used. The command saved in the report names the full commit, so the run can be repeated exactly. It refuses to run unless you add `--trust`, because the repository's code runs on your computer. Only repositories on github.com work, and a private one fails with a git error.
 
 ## Checking a result on every push
 

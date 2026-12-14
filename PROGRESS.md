@@ -2,6 +2,14 @@
 
 My log of every change and why, newest first.
 
+## 14 Dec 2026: pasting a GitHub link
+
+What I did: `--strategy-repo` now takes a link pasted from GitHub, such as `https://github.com/owner/name/blob/main/mystrategy.py`, so `--strategy-file` can be left out. A link to a repository or folder loads `strategy.py` from the top folder, and if that is missing the error lists the python files there. The report saves the link at the full commit.
+
+Files: `repofetch.py`, `strategysource.py`, the README, `HOW-IT-WORKS.md`, `testrepofetch.py`, `testcli.py`.
+
+Checks: `python scripts/check.py` passes.
+
 ## 14 Dec 2026: version 2, the walkforward command, your own strategy files, GitHub repositories and an action
 
 What I did: built the four version 2 items from the roadmap.

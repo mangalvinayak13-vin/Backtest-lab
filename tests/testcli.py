@@ -335,8 +335,8 @@ def testUserMistakes(
     ("extra", "message"),
     [
         (["--strategy", "buy-and-hold", "--strategy-file", "x.py"], "give one of --strategy"),
-        (["--strategy-repo", "o/n"], "--strategy is needed"),
-        (["--strategy", "buy-and-hold", "--strategy-repo", "o/n"], "needs --strategy-file"),
+        (["--strategy-repo", "o/n"], "add --trust"),
+        (["--strategy", "buy-and-hold", "--strategy-repo", "o/n"], "give one of --strategy"),
         (["--strategy-repo", "o/n", "--strategy-file", "x.py"], "add --trust"),
         (["--strategy", "buy-and-hold", "--class", "X"], "--class only works with"),
         (["--strategy-file", "nothing.py"], "can't read the strategy file"),

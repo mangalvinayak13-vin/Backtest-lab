@@ -3,45 +3,64 @@ import subprocess
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from backtestlab.errors import SettingsError
 
-REPOTEXT = re.compile(
-    r"^(?P<owner>[A-Za-z0-9][\w.-]*)/(?P<name>[\w.-]+?)(?:\.git)?(?:@(?P<ref>[A-Za-z0-9][\w./-]*))?$"
-)
+REPOTEXT = re.compile(r"^(?P<owner>[A-Za-z0-9][\w.-]*)/(?P<name>[\w.-]+?)(?:\.git)?$")
+REFTEXT = re.compile(r"^[A-Za-z0-9][\w./-]*$")
 GITSECONDS = 120
 BASEADDRESS = "https://github.com"
 
 
-# a GitHub repository and the branch, tag or commit to use, None for the default branch
+# a GitHub repository, the branch, tag or commit to use (None for the default branch), and a file
 @dataclass(frozen=True)
 class RepoSpec:
     owner: str
     name: str
     ref: str | None
+    path: str | None = None
 
     # the address git fetches from, which is on github.com
     @property
     def address(self) -> str:
         return f"{BASEADDRESS}/{self.owner}/{self.name}.git"
 
-    # the short text for the repository, with the ref when there is one
+    # the same repository with a file chosen, unless a file was already pasted
+    def withFile(self, file: str) -> "RepoSpec":
+        return self if self.path else replace(self, path=file)
+
+    # the text that names this repository at a ref again, as a file link when a file was pasted
     def text(self, ref: str | None) -> str:
+        if self.path and ref:
+            return f"https://github.com/{self.owner}/{self.name}/blob/{ref}/{self.path}"
         return f"{self.owner}/{self.name}" + (f"@{ref}" if ref else "")
 
 
-# read owner/name or owner/name@ref, also as a full https://github.com address
+# the problem to report for text that is not a github repository
+def badRepo(text: str) -> SettingsError:
+    return SettingsError(
+        f"--strategy-repo '{text}' should look like owner/name, owner/name@ref or a link such "
+        "as https://github.com/owner/name/blob/main/file.py, and be on github.com."
+    )
+
+
+# read owner/name, owner/name@ref or a pasted github link to a repository, folder or file
 def parseRepo(text: str) -> RepoSpec:
-    short = text.strip().removeprefix("https://github.com/").rstrip("/")
-    match = REPOTEXT.match(short)
-    if match is None or ".." in short:
-        raise SettingsError(
-            f"--strategy-repo '{text}' should look like owner/name or owner/name@ref, "
-            "and be a repository on github.com."
-        )
-    return RepoSpec(match["owner"], match["name"], match["ref"])
+    short = text.strip().removeprefix("https://github.com/").removeprefix("github.com/")
+    short, atSign, atRef = short.rstrip("/").partition("@")
+    parts = short.split("/")
+    ref, path = (atRef if atSign else None), None
+    if len(parts) > 2:
+        if len(parts) < 4 or parts[2] not in ("blob", "tree") or atSign:
+            raise badRepo(text)
+        ref = parts[3]
+        path = "/".join(parts[4:]) or None if parts[2] == "blob" else None
+    match = REPOTEXT.match("/".join(parts[:2]))
+    if match is None or ".." in text or (ref is not None and not REFTEXT.match(ref)):
+        raise badRepo(text)
+    return RepoSpec(match["owner"], match["name"], ref, path)
 
 
 # run one git command with no password prompt, so a private repository fails instead of asking
@@ -96,3 +115,15 @@ def pathInRepo(root: Path, relative: str) -> Path:
     if root.resolve() not in path.parents:
         raise SettingsError(f"--strategy-file {relative} points outside the repository.")
     return path
+
+
+# the file to load when none was named: strategy.py in the top folder, or a plain error
+def findStrategyFile(root: Path) -> str:
+    if (root / "strategy.py").exists():
+        return "strategy.py"
+    names = sorted(path.name for path in root.glob("*.py"))
+    found = ", ".join(names) if names else "no python files"
+    raise SettingsError(
+        f"the repository has no strategy.py in its top folder ({found}). "
+        "Name the file with --strategy-file, or paste a link to it."
+    )

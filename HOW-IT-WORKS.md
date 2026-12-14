@@ -91,7 +91,7 @@ Version 2 added these:
 - `walkforwardcommand.py`: the `backtestlab walkforward` command. It reads the options, picks the strategy, calls `walkForwardClass` in `walkforward.py` and prints the report.
 - `strategysource.py`: picks the strategy for both commands, from the registry, from a file or from a repository. It also stops the options that don't fit together.
 - `userstrategy.py`: loads a strategy class from a Python file. It runs the file as a module, finds the classes that extend `Strategy`, and turns any crash into one `StrategyError`.
-- `repofetch.py`: fetches one commit of a GitHub repository into a temporary folder with `git init`, `git fetch --depth 1` and `git checkout`, and returns the full commit hash. The folder is deleted when the run ends. Git is told not to ask for a password, so a private repository fails with an error.
+- `repofetch.py`: reads a pasted GitHub link or `owner/name@ref`, then fetches one commit of a GitHub repository into a temporary folder with `git init`, `git fetch --depth 1` and `git checkout`, and returns the full commit hash. The folder is deleted when the run ends. Git is told not to ask for a password, so a private repository fails with an error.
 - `gate.py`: the `--min-sharpe` and `--beat-holding` limits, and the exit code 2.
 - `action.yml`: the GitHub Action, a short shell script around the command.
 
