@@ -29,7 +29,7 @@ from backtestlab.vectorstrategy import (
     wilderWarmup,
 )
 
-# Carver's scalars that bring each EWMAC speed to the same average size, written from memory
+# Carver's scalars; 5.3 and 2.65 are in his own config, the rest match his book table
 EWMACSCALARS = {2: 10.6, 4: 7.5, 8: 5.3, 16: 3.75, 32: 2.65, 64: 1.87}
 FORECASTCAP = 20.0
 VOLATILITYSPAN = 35

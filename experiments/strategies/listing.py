@@ -5,7 +5,7 @@ from pathlib import Path
 from backtestlab.secondseries import IndexRegime, RelativeStrengthTrend
 from backtestlab.strategylist import NEWSTRATEGIES
 
-# where each rule comes from, written from memory and not yet checked against the originals
+# where each rule comes from, mostly from memory; FINDINGS.md says which were checked
 SOURCES = {
     "ema-crossover": "common swing setting 20 and 50, our choice",
     "price-above-ma": "the 200 day rule; Faber 2007 uses a monthly version",
@@ -46,7 +46,10 @@ SOURCES = {
     "vortex-trend": "Botes and Siepman 2010, 14",
     "trix-trend": "Hutson 1983, 15",
     "breakout-ensemble": "several Donchian speeds averaged, our choice of speeds",
-    "ewmac": "Carver 2015; the scalars are from memory and not checked",
+    "ewmac": (
+        "Carver 2015; the scalars 5.3 and 2.65 are in his example config, "
+        "the others match his book table as a second source reports it"
+    ),
     "elder-ray": "Elder, 13 day exponential average",
     "stop-loss": "O'Neil's 7 to 8 percent rule; close based, so a gap can pass the stop",
     "atr-stop": "the Turtle 2N stop",

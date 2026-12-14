@@ -2,6 +2,38 @@
 
 My log of every change and why, newest first.
 
+## 14 Dec 2026: version 2, the walkforward command, your own strategy files, GitHub repositories and an action
+
+What I did: built the four version 2 items from the roadmap.
+- `backtestlab walkforward` is a command now, with real options (`--grid` repeated, `--train`, `--test`, `--objective`, `--pick`, `--anchored`, `--holdout`, `--preset`, `--out`). It replaces `experiments/strategies/walkforwardcli.py`, which I deleted.
+- `--strategy-file` (and `--class`) runs a strategy from your own Python file, in `run` and `walkforward`. `userstrategy.py` runs the file, finds the class and turns any crash into one error line.
+- `--strategy-repo owner/name@ref` with `--strategy-file` fetches one commit from github.com into a temporary folder, prints the commit and saves the full commit in the command stored in the report. It refuses to run without `--trust`.
+- `--min-sharpe` and `--beat-holding` make the commands exit with 2 when the result is too weak, and `action.yml` is a GitHub Action around them. CI runs the action on the sample data, and `examples/backtest-workflow.yml` shows how to use it.
+
+Why: these were the version 2 items in the roadmap, and each one builds on the one before it.
+
+Files: new `walkforwardcommand.py`, `strategysource.py`, `userstrategy.py`, `repofetch.py`, `gate.py`, `action.yml`, `examples/mystrategy.py`, `examples/backtest-workflow.yml` and five test files. Changed: `arguments.py` (each command has its own option list), `cli.py`, `strategies.py`, `walkforward.py` (a `walkForwardClass` that takes a class), `api.py` (exports `VectorStrategy` and `Floats`), `ci.yml`, `pyproject.toml` (print allowed in the new command modules), the README, `HOW-IT-WORKS.md` and the notes in `experiments/strategies`.
+
+What I found: the action can't write the job summary page, because its file is named by a variable with underscores, so it prints a notice with the summary and uploads the report. The repository fetch can't use the usual no password variable for the same reason, so git is run with `core.askpass=true` instead. The fetch tests use a small local git repository, so no test needs the network.
+
+Try it: `backtestlab walkforward --csv data/sampleprices.csv --strategy ma-crossover --grid shortWindow=10/20/50 --grid longWindow=100/200 --train 750 --test 250`
+
+Checks: `python scripts/check.py` passes. The action's shell script was run by hand for both commands. The action itself and the fetch from github.com can only be tried after a push.
+
+Still open: `CLAUDE.md` still lists the repository, the action and loading a strategy file as not in version 1, and only I can change that file.
+
+## 12 Dec 2026: checking the ewmac scalars and wording the limits honestly
+
+What I did: checked Carver's forecast scalars for `ewmac` and changed every note that said they were unconfirmed. The scalars for speeds 8 and 32 (5.3 and 2.65) are in the example configuration in Carver's own `pysystemtrade` repository. The other four (10.6, 7.5, 3.75 and 1.87) match his book table as another repository reports it, but I did not find the book table itself. I also reread every default in `STRATEGIES.md` against what I know of the sources and none looked wrong.
+
+Why: the roadmap in "Ideas for later" asked for the scalars to be confirmed, and the README and notes said the checks were not done.
+
+Files: `src/backtestlab/extras.py` (one comment), `experiments/strategies/listing.py`, `STRATEGIES.md` (remade by `listing.py`), `FINDINGS.md`, `HOW-IT-WORKS.md`, `README.md`. No setting and no result changed, so no study had to be rerun.
+
+Checks: `python scripts/check.py` passes, 644 tests, coverage 97.7%.
+
+Still open: the other 49 strategies are not checked against the original books and papers one by one. `CLAUDE.md` still lists the extra strategies as not in version 1, and only I can change that file.
+
 ## 5 Dec 2026: a new picture at the top of the readme
 
 What I did: replaced the report screenshot at the top of the README with `docs/scoreboard.png`, a bar chart of all 49 strategies against simply holding the NIFTY 50 from 2018 to 2024.
@@ -403,8 +435,9 @@ Still open:
 
 ## Ideas for later
 
-- Check every source and default setting in `experiments/strategies/STRATEGIES.md` against the original, one strategy per commit, and confirm the `ewmac` scalars.
-- A `backtestlab walkforward` command, so the walk forward tool is not only a script.
+- Check every source and default setting in `experiments/strategies/STRATEGIES.md` against the original, one strategy per commit (the `ewmac` scalars are done).
+- A walk forward that takes a plain `Strategy` and not only a `VectorStrategy`, and works with `--ticker`.
+- Writing the action's numbers to the job summary page, which needs a variable with underscores in its name.
 - Portfolios and the cross sectional strategies from the plan (momentum ranking, dual momentum, risk parity), which need a multi asset engine.
 - Stops and entries that fill inside the bar, which need intraday prices or a rule for gaps.
 - A cleaner file for the NIFTYBEES prices, which have a one day error on 19 Dec 2019.

@@ -74,7 +74,46 @@ writeReport(result, "report.html")
 
 Besides buy and hold and the moving average crossover there are 50 more: trend rules (EMA crossover, MACD, Supertrend, Ichimoku and others), mean reversion (RSI, Bollinger, Connors), breakouts (Donchian, Turtle, Keltner), volume rules, volatility sizing, seasonal rules, and stops and targets that wrap any other strategy. `backtestlab strategies` lists them with their settings. Every number of days is a setting, for example `--param window=30`. The `signals-file` strategy reads dates and targets from a CSV file, so a model written in any language can be tested.
 
-The sources and defaults are in `experiments/strategies/STRATEGIES.md`. I wrote them from memory, and the ones I am least sure of are named in `FINDINGS.md`. On my saved NSE price files, holding beat almost every rule at its textbook settings, and `FINDINGS.md` has the numbers. There is also a walk forward tool that picks settings on the training years only and tests them on the next unseen stretch.
+The sources and defaults are in `experiments/strategies/STRATEGIES.md`. I wrote them from memory, and the ones I am least sure of are named in `FINDINGS.md`. On my saved NSE price files, holding beat almost every rule at its textbook settings, and `FINDINGS.md` has the numbers. The `walkforward` command picks settings on the training years only and tests them on the next unseen stretch:
+
+```
+backtestlab walkforward --csv data/sampleprices.csv --strategy ma-crossover --grid shortWindow=10/20/50 --grid longWindow=100/200 --train 750 --test 250
+```
+
+Each `--grid` is a setting and the values to try, separated by `/`. The command prints a table of the folds, the stitched unseen result next to holding, and warnings. `--pick best|plateau`, `--objective sharpe|calmar|annualised|total`, `--anchored`, `--holdout BARS`, `--preset india` and `--out FILE` change how it works.
+
+## Using your own strategy file and GitHub
+
+A strategy can live in its own Python file, and you pass it with `--strategy-file`:
+
+```
+backtestlab run --csv data/sampleprices.csv --strategy-file examples/mystrategy.py --param window=60
+```
+
+The file needs one class that extends `Strategy` and is a frozen dataclass. If the file has more than one, name the one to use with `--class`. For `walkforward` the class has to extend `VectorStrategy`, like the one in `examples/mystrategy.py`. Loading a file runs its code, so only use files you trust.
+
+A strategy can also come from a GitHub repository:
+
+```
+backtestlab run --csv data/sampleprices.csv --strategy-repo owner/name@v1 --strategy-file mystrategy.py --trust
+```
+
+`owner/name@ref` takes a branch, a tag or a commit, and without `@ref` it uses the default branch. The command fetches just that commit into a temporary folder, deletes the folder afterwards and prints the commit it used. The command saved in the report names the full commit, so the run can be repeated exactly. It refuses to run unless you add `--trust`, because the repository's code runs on your computer. Only repositories on github.com work, and a private one fails with a git error.
+
+## Checking a result on every push
+
+`--min-sharpe N` and `--beat-holding` make `run` and `walkforward` exit with code 2 when the result is too weak, after the files are written. The repository also has a GitHub Action in `action.yml` that installs backtestlab, runs a backtest or a walk forward, uploads the report and the log as an artifact, shows the summary as a notice on the run, and fails the job on the two limits. `examples/backtest-workflow.yml` is a workflow to copy into your own repository:
+
+```
+- uses: mangalvinayak13-vin/backtest-lab@main
+  with:
+    csv: data/prices.csv
+    strategy: ma-crossover
+    params: shortWindow=20 longWindow=100
+    min-sharpe: "0.3"
+```
+
+For a walk forward set `command: walkforward` and give `grid`, one setting per line. The other inputs are listed in `action.yml`. GitHub's job summary page can only be written through a variable with underscores in its name, which this project avoids, so the numbers are in the notice and in the uploaded report instead.
 
 ## Writing your own strategy
 
@@ -172,15 +211,11 @@ So a buy worth ₹1,00,000 costs ₹142.34 and a sell of the same size costs ₹
 - Survivorship bias: testing a company that still exists today makes the past look kinder than it was.
 - No tax on gains, idle cash earns nothing, and broker minimum charges and rounding rules are ignored.
 - Yahoo Finance data is unofficial. Nothing downloaded from it is stored in this repository.
-- The settings and sources of the extra strategies are from memory and not all checked yet. Stops look at the close and sell at the next open, so a gap can go past the stop.
+- The settings and sources of the extra strategies are from memory, and only a few are checked against the originals (see `FINDINGS.md`). Stops look at the close and sell at the next open, so a gap can go past the stop.
 
 ## Roadmap
 
-For version 2 I want to add:
-
-- running a strategy straight from a GitHub repository;
-- a GitHub Action that runs a backtest on every push;
-- a command line version of the walk forward tool (for now it is a script in `experiments/strategies`).
+Version 2 added the `walkforward` command, `--strategy-file`, `--strategy-repo` and the GitHub Action. What is left is in "Ideas for later" in `PROGRESS.md`.
 
 ## Contributing
 

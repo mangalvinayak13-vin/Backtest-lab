@@ -45,13 +45,13 @@ Things I found while running it:
 
 ## Walk forward testing
 
-`walkforward.py` (with `grid.py`, `objectives.py` and the command in `walkforwardcli.py`) does what Part 2 of the plan describes, on top of the fast driver and without any engine change.
+`walkforward.py` (with `grid.py`, `objectives.py` and the `backtestlab walkforward` command) does what Part 2 of the plan describes, on top of the fast driver and without any engine change.
 
 ```
-.venv/bin/python experiments/strategies/walkforwardcli.py csv=experiments/crossover/prices/tcs2008.csv strategy=ma-crossover grid=shortWindow=20/50/100 grid=longWindow=100/150/200 train=750 test=250 preset=india
+.venv/bin/backtestlab walkforward --csv experiments/crossover/prices/tcs2008.csv --strategy ma-crossover --grid shortWindow=20/50/100 --grid longWindow=100/150/200 --train 750 --test 250 --preset india
 ```
 
-- Each fold trains on a stretch of bars, scores every setting of the grid on it only, picks one (`pick=best` or `pick=plateau`, which scores a setting by the average of its neighbours), and trades the next stretch. Options: `objective=sharpe|calmar|annualised|total`, `anchored=yes`, `holdout=250`, `out=file.md`.
+- Each fold trains on a stretch of bars, scores every setting of the grid on it only, picks one (`--pick best` or `--pick plateau`, which scores a setting by the average of its neighbours), and trades the next stretch. Options: `--objective sharpe|calmar|annualised|total`, `--anchored`, `--holdout 250`, `--out file.md`.
 - The test stretches are joined into one path of targets and run through the engine once, so costs and slippage are real and a position carries across a fold boundary. Buy and sell rules start flat at the start of each test stretch.
 - The report shows each fold, the stitched unseen result next to holding, the walk forward efficiency, the number of settings tried and plain warnings.
 - Tests check the folds, the picking rules, that a fold's choice does not change when prices after its training end are changed, and that one setting over one fold equals a plain run.
@@ -72,7 +72,7 @@ On 2018 to 2024 (`results/studyindex.csv`), `index-regime` on holding earned les
 
 ## What I am unsure about
 
-- Sources and settings are from memory. I searched the web for three of them. Faber's rule (10 month average, month end) is confirmed. The cumulative RSI levels (2 days, 35 and 65) come from a secondary source. Carver's forecast scalars in `ewmac` are from memory and I could not confirm them.
+- Sources and settings are from memory. I searched the web for three of them. Faber's rule (10 month average, month end) is confirmed. The cumulative RSI levels (2 days, 35 and 65) come from a secondary source. Carver's forecast scalars in `ewmac` are now checked: 5.3 for speed 8 and 2.65 for speed 32 are in his own example configuration, and the other four (10.6, 7.5, 3.75, 1.87) match his book table as another repository reports it. I did not find his book table itself. The other strategies were not checked against their originals, but I reread every default against what I know of the sources and found none that looked wrong.
 - Stops are close based and use the open of the entry day as the entry price (no slippage), so they can be a little off from what the engine paid. If an order is skipped for cost or lack of cash, the real holding differs from the one the stop assumes.
 - seasonal-months and faber-timing act one trading day late, because the data only shows a new month on its first day.
 - The Turtle is simplified: no System 1 skip rule, entries at the close, and the total is capped at all of the money.

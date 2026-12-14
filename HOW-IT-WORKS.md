@@ -86,6 +86,15 @@ The 50 extra strategies live in flat modules next to these:
 - `walkforward.py`, `grid.py`, `objectives.py` and `luckcheck.py`: walk forward testing and the random entry rank. `secondseries.py` has the two strategies that read an index.
 - `parametertext.py`: turns `name=value` text into a number, a flag or a word.
 
+Version 2 added these:
+
+- `walkforwardcommand.py`: the `backtestlab walkforward` command. It reads the options, picks the strategy, calls `walkForwardClass` in `walkforward.py` and prints the report.
+- `strategysource.py`: picks the strategy for both commands, from the registry, from a file or from a repository. It also stops the options that don't fit together.
+- `userstrategy.py`: loads a strategy class from a Python file. It runs the file as a module, finds the classes that extend `Strategy`, and turns any crash into one `StrategyError`.
+- `repofetch.py`: fetches one commit of a GitHub repository into a temporary folder with `git init`, `git fetch --depth 1` and `git checkout`, and returns the full commit hash. The folder is deleted when the run ends. Git is told not to ask for a password, so a private repository fails with an error.
+- `gate.py`: the `--min-sharpe` and `--beat-holding` limits, and the exit code 2.
+- `action.yml`: the GitHub Action, a short shell script around the command.
+
 Outside the package, `scripts/check.py` runs every check, `scripts/makesampledata.py` makes the sample prices and `scripts/updatesnapshot.py` refreshes the snapshot test.
 
 ## 4. The rules that keep results honest
@@ -207,10 +216,10 @@ Then run it with `runBacktest(prices, AboveAverage(window=100))`. The full versi
 - Cash that isn't invested earns nothing.
 - Broker minimum charges and official rounding rules are ignored.
 - Yahoo Finance data is unofficial and can have gaps or mistakes.
-- The settings and sources of the 50 extra strategies are written from memory. `experiments/strategies/FINDINGS.md` names the ones I am least sure of, and the scalars in `ewmac` are not confirmed.
+- The settings and sources of the 50 extra strategies are written from memory. `experiments/strategies/FINDINGS.md` names the ones I am least sure of, and only some are checked (Faber, the cumulative RSI levels and the `ewmac` scalars).
 - Stops, targets and time exits look at the close and sell at the next open, so a gap can go past the stop price. They do not model a stop that fills during the day.
 - Rules with an entry and an exit start flat on the first day of the test. With `--start` later than the warm-up, a trade that a rule would already have been in is not carried in.
-- The walk forward tool is a script, not a command, and the study behind `FINDINGS.md` covers only the saved NSE files in `experiments/crossover`.
+- The walk forward command only works on a CSV file and on strategies that extend `VectorStrategy`. Running a strategy file or a repository runs that code on your computer, so it needs trust. The study behind `FINDINGS.md` covers only the saved NSE files in `experiments/crossover`.
 
 ## 11. Python ideas used in this project
 
