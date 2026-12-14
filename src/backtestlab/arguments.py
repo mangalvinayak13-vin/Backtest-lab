@@ -2,26 +2,56 @@ from dataclasses import dataclass
 
 from backtestlab.errors import SettingsError
 
-VALUEOPTIONS = (
-    "--ticker",
-    "--csv",
-    "--strategy",
-    "--start",
-    "--end",
-    "--preset",
-    "--cash",
-    "--benchmark",
-    "--simulations",
-    "--seed",
-    "--output",
-    "--save-data",
-    "--date-format",
+
+# the options one command knows: the ones with a value, the ones that repeat and the plain flags
+@dataclass(frozen=True)
+class OptionNames:
+    values: tuple[str, ...]
+    repeats: tuple[str, ...]
+    flags: tuple[str, ...]
+
+
+STRATEGYSOURCE = ("--strategy", "--strategy-file", "--class", "--strategy-repo")
+RUNOPTIONS = OptionNames(
+    (
+        "--ticker",
+        "--csv",
+        *STRATEGYSOURCE,
+        "--start",
+        "--end",
+        "--preset",
+        "--cash",
+        "--benchmark",
+        "--simulations",
+        "--seed",
+        "--output",
+        "--save-data",
+        "--date-format",
+        "--min-sharpe",
+    ),
+    ("--param",),
+    ("--fractional-shares", "--trust", "--beat-holding"),
 )
-REPEATOPTIONS = ("--param",)
-FLAGOPTIONS = ("--fractional-shares",)
+WALKOPTIONS = OptionNames(
+    (
+        "--csv",
+        *STRATEGYSOURCE,
+        "--preset",
+        "--date-format",
+        "--train",
+        "--test",
+        "--objective",
+        "--pick",
+        "--holdout",
+        "--out",
+        "--min-sharpe",
+    ),
+    ("--grid",),
+    ("--anchored", "--trust", "--beat-holding"),
+)
 
 
-# the options given to the run command
+# the options given to a command
 @dataclass(frozen=True)
 class Options:
     values: dict[str, str]
@@ -34,8 +64,8 @@ class Options:
 
 
 # an error for an option that this command doesn't know
-def unknownOption(text: str) -> SettingsError:
-    valid = ", ".join(VALUEOPTIONS + REPEATOPTIONS + FLAGOPTIONS)
+def unknownOption(text: str, names: OptionNames) -> SettingsError:
+    valid = ", ".join(names.values + names.repeats + names.flags)
     return SettingsError(f"unknown option '{text}'. Valid options: {valid}.")
 
 
@@ -53,26 +83,37 @@ def nextValue(arguments: list[str], position: int, name: str) -> str:
 
 
 # read the arguments after the command into options, a short loop over the list
-def parseOptions(arguments: list[str]) -> Options:
+def parseOptions(arguments: list[str], names: OptionNames = RUNOPTIONS) -> Options:
     values: dict[str, str] = {}
-    repeated: dict[str, list[str]] = {name: [] for name in REPEATOPTIONS}
+    repeated: dict[str, list[str]] = {name: [] for name in names.repeats}
     flags: set[str] = set()
     position = 0
     while position < len(arguments):
         name, value = splitOption(arguments[position])
         position += 1
-        if name in FLAGOPTIONS and value is None:
+        if name in names.flags and value is None:
             flags.add(name)
             continue
-        if name not in VALUEOPTIONS + REPEATOPTIONS:
-            raise unknownOption(arguments[position - 1])
+        if name not in names.values + names.repeats:
+            raise unknownOption(arguments[position - 1], names)
         if value is None:
             value = nextValue(arguments, position, name)
             position += 1
-        if name in REPEATOPTIONS:
+        if name in names.repeats:
             repeated[name].append(value)
         elif name in values:
             raise SettingsError(f"the option {name} was given more than once.")
         else:
             values[name] = value
     return Options(values, repeated, frozenset(flags))
+
+
+# a whole number from an option, or None when it was not given
+def wholeNumber(options: Options, name: str) -> int | None:
+    text = options.get(name)
+    if text is None:
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        raise SettingsError(f"{name} should be a whole number, but got '{text}'.") from None

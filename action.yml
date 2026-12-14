@@ -1,0 +1,134 @@
+name: backtestlab
+description: Run a backtest or a walk forward on a strategy, keep the report, and fail the job when the result is too weak.
+inputs:
+  command:
+    description: run for one backtest, or walkforward for a test on unseen stretches.
+    default: run
+  csv:
+    description: Path of the price file in your repository.
+    default: ""
+  ticker:
+    description: Yahoo Finance symbol to download instead of a file, for the run command only.
+    default: ""
+  strategy:
+    description: Name of a built in strategy, such as ma-crossover.
+    default: ""
+  strategy-file:
+    description: Path of your own strategy file, in place of strategy.
+    default: ""
+  class:
+    description: Class name inside the strategy file, when the file has more than one.
+    default: ""
+  params:
+    description: Settings for run, separated by spaces, such as shortWindow=20 longWindow=100.
+    default: ""
+  grid:
+    description: Settings to try for walkforward, one per line, such as shortWindow=10/20/50.
+    default: ""
+  train:
+    description: Bars to train on in each fold of walkforward.
+    default: ""
+  test:
+    description: Bars to test on in each fold of walkforward.
+    default: ""
+  preset:
+    description: default or india.
+    default: ""
+  start:
+    description: First day, for a download with run.
+    default: ""
+  end:
+    description: Last day, for a download with run.
+    default: ""
+  benchmark:
+    description: Index to compare with, or none to skip the download.
+    default: none
+  min-sharpe:
+    description: Fail the job when the Sharpe ratio is below this number.
+    default: ""
+  beat-holding:
+    description: Set to true to fail the job when the result does not beat holding.
+    default: "false"
+  source:
+    description: What pip installs. Use a dot inside the backtestlab repository itself.
+    default: git+https://github.com/mangalvinayak13-vin/backtest-lab
+  python-version:
+    description: Python version to use.
+    default: "3.13"
+  artifact-name:
+    description: Name of the uploaded folder with the report and the log.
+    default: backtestlab
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: install backtestlab
+      shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+        PYTHONDONTWRITEBYTECODE: "1"
+      run: python -m pip install "$SOURCE"
+    - name: run backtestlab
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        CSV: ${{ inputs.csv }}
+        TICKER: ${{ inputs.ticker }}
+        STRATEGY: ${{ inputs.strategy }}
+        STRATEGYFILE: ${{ inputs.strategy-file }}
+        CLASSNAME: ${{ inputs.class }}
+        PARAMS: ${{ inputs.params }}
+        GRID: ${{ inputs.grid }}
+        TRAIN: ${{ inputs.train }}
+        TEST: ${{ inputs.test }}
+        PRESET: ${{ inputs.preset }}
+        START: ${{ inputs.start }}
+        END: ${{ inputs.end }}
+        BENCHMARK: ${{ inputs.benchmark }}
+        MINSHARPE: ${{ inputs.min-sharpe }}
+        BEATHOLDING: ${{ inputs.beat-holding }}
+        PYTHONDONTWRITEBYTECODE: "1"
+      run: |
+        set -o pipefail
+        set -f
+        mkdir -p backtestlab-output
+        args=()
+        add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
+        add --csv "$CSV"
+        add --strategy "$STRATEGY"
+        add --strategy-file "$STRATEGYFILE"
+        add --class "$CLASSNAME"
+        add --preset "$PRESET"
+        add --min-sharpe "$MINSHARPE"
+        if [ "$BEATHOLDING" = "true" ]; then args+=(--beat-holding); fi
+        if [ "$COMMAND" = "walkforward" ]; then
+          add --train "$TRAIN"
+          add --test "$TEST"
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then args+=(--grid "$line"); fi
+          done <<< "$GRID"
+          args+=(--out backtestlab-output/walkforward.md)
+        else
+          add --ticker "$TICKER"
+          add --start "$START"
+          add --end "$END"
+          add --benchmark "$BENCHMARK"
+          for setting in $PARAMS; do args+=(--param "$setting"); done
+          args+=(--output backtestlab-output/report.html)
+        fi
+        set +e
+        backtestlab "$COMMAND" "${args[@]}" 2>&1 | tee backtestlab-output/log.txt
+        status=${PIPESTATUS[0]}
+        set -e
+        summary=$(tail -n 25 backtestlab-output/log.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+        echo "::notice title=backtestlab ${COMMAND}::${summary}"
+        exit "$status"
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: backtestlab-output
+        if-no-files-found: warn

@@ -30,3 +30,33 @@ jobs:
         run: python scripts/check.py
       - name: smoke test
         run: backtestlab run --csv data/sampleprices.csv --strategy ma-crossover --benchmark none --output smoke/report.html
+      - name: smoke test of walkforward
+        run: backtestlab walkforward --csv data/sampleprices.csv --strategy ma-crossover --grid shortWindow=10/20/50 --grid longWindow=100/200 --train 750 --test 250 --out smoke/walkforward.md
+      - name: smoke test of a strategy file
+        run: backtestlab run --csv data/sampleprices.csv --strategy-file examples/mystrategy.py --benchmark none --output smoke/own.html
+
+  action:
+    name: action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: run the action on the sample data
+        uses: ./
+        with:
+          csv: data/sampleprices.csv
+          strategy: ma-crossover
+          params: shortWindow=20 longWindow=100
+          source: .
+          artifact-name: backtestlab-run
+      - name: walk forward with the action
+        uses: ./
+        with:
+          command: walkforward
+          csv: data/sampleprices.csv
+          strategy-file: examples/mystrategy.py
+          grid: |
+            window=50/100/200
+          train: "500"
+          test: "250"
+          source: .
+          artifact-name: backtestlab-walkforward

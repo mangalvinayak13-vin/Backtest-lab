@@ -6,20 +6,23 @@ from pathlib import Path
 from typing import Any
 
 from backtestlab.api import VERSION
-from backtestlab.arguments import Options, parseOptions
+from backtestlab.arguments import Options, parseOptions, wholeNumber
 from backtestlab.backtest import BacktestResult, runBacktest
 from backtestlab.csvsource import loadCsv, saveCsv
 from backtestlab.dates import parseDay
 from backtestlab.errors import BacktestLabError, DataError, SettingsError
+from backtestlab.gate import gateFailures, readGate, reportGate
 from backtestlab.presets import DEFAULT, INDIA
 from backtestlab.prices import PriceData
 from backtestlab.report import writeReport
 from backtestlab.resultsfile import writeResultsFile
 from backtestlab.runwarning import RunWarning
 from backtestlab.settings import Settings
-from backtestlab.strategies import REGISTRY, describeParameters, makeStrategy
+from backtestlab.strategies import REGISTRY, buildStrategy, describeParameters
 from backtestlab.strategy import Strategy
+from backtestlab.strategysource import checkSource, chooseStrategy
 from backtestlab.terminal import runLines
+from backtestlab.walkforwardcommand import walkforwardCommand
 from backtestlab.yahoosource import downloadPrices
 
 PRESETS = {"default": DEFAULT, "india": INDIA}
@@ -36,6 +39,12 @@ HELPLINES = (
     "                  [--preset default|india] [--cash AMOUNT] [--fractional-shares]",
     "                  [--benchmark SYMBOL|none] [--simulations N] [--seed N]",
     "                  [--output report.html] [--save-data PATH] [--date-format FORMAT]",
+    "                  [--min-sharpe N] [--beat-holding]",
+    "  backtestlab run (--strategy-file PATH [--class NAME] | --strategy-repo OWNER/NAME[@REF]",
+    "                  --strategy-file PATH --trust) in place of --strategy",
+    "  backtestlab walkforward --csv PATH --strategy NAME --grid NAME=A/B/C [--grid ...]",
+    "                  [--train BARS] [--test BARS] [--objective NAME] [--pick plateau|best]",
+    "                  [--anchored] [--holdout BARS] [--preset default|india] [--out FILE]",
     "  backtestlab strategies",
     "  backtestlab --version",
     "  backtestlab --help",
@@ -76,17 +85,6 @@ def showStrategies() -> int:
     return 0
 
 
-# a whole number from an option, or a clear error
-def wholeNumber(options: Options, name: str) -> int | None:
-    text = options.get(name)
-    if text is None:
-        return None
-    try:
-        return int(text)
-    except ValueError:
-        raise SettingsError(f"{name} should be a whole number, but got '{text}'.") from None
-
-
 # the starting cash from --cash, or None when it was not given
 def cashAmount(options: Options) -> float | None:
     text = options.get("--cash")
@@ -124,14 +122,13 @@ def checkCombinations(options: Options) -> None:
     hasTicker, hasCsv = options.get("--ticker") is not None, options.get("--csv") is not None
     if hasTicker == hasCsv:
         raise SettingsError("give exactly one of --ticker and --csv.")
-    if options.get("--strategy") is None:
-        valid = ", ".join(REGISTRY)
-        raise SettingsError(f"--strategy is needed. Valid strategies: {valid}.")
+    checkSource(options, REGISTRY)
     if options.get("--save-data") is not None and not hasTicker:
         raise SettingsError("--save-data only works with --ticker.")
     if options.get("--date-format") is not None and not hasCsv:
         raise SettingsError("--date-format only works with --csv.")
     outputPaths(options)
+    readGate(options)
 
 
 # the start and end dates for a download: by default the last ten years up to today
@@ -213,14 +210,23 @@ def runCommand(arguments: list[str]) -> int:
     options = parseOptions(arguments)
     checkCombinations(options)
     settings = buildSettings(options)
-    strategy = makeStrategy(options.get("--strategy") or "", options.repeated["--param"])
+    chosen = chooseStrategy(options, REGISTRY)
+    strategy = buildStrategy(chosen.name, chosen.strategyClass, options.repeated["--param"])
     prices, start, end = loadPrices(options, strategy)
     settings, benchmark, missing = loadBenchmark(options, settings, prices)
     print("Running the backtest")
     result = runBacktest(prices, strategy, settings, start, end, benchmark)
     if missing is not None:
         result = replace(result, warnings=(*result.warnings, missing))
-    return writeOutputs(result, options, arguments)
+    return writeOutputs(result, options, pinArguments(arguments, options, chosen.pinned))
+
+
+# the arguments with the repository fixed to its commit, so the saved command repeats the run
+def pinArguments(arguments: list[str], options: Options, pinned: str | None) -> list[str]:
+    repo = options.get("--strategy-repo")
+    if repo is None or pinned is None:
+        return arguments
+    return [pinned if word == repo else word.replace(repo, pinned) for word in arguments]
 
 
 # write the report and then the results file, naming the one that fails
@@ -235,6 +241,15 @@ def saveOutputs(result: BacktestResult, report: Path, results: Path, command: st
         raise writeFailure(results, error) from error
 
 
+# the exit code from --min-sharpe and --beat-holding, 0 when there were none or all were met
+def checkGate(result: BacktestResult, options: Options) -> int:
+    metrics, hold = result.strategyRun.metrics, result.holdRun.metrics
+    failures = gateFailures(
+        metrics.sharpeRatio, metrics.totalReturn, hold.totalReturn, readGate(options)
+    )
+    return reportGate(failures)
+
+
 # write both files, then print what happened
 def writeOutputs(result: BacktestResult, options: Options, arguments: list[str]) -> int:
     report, results = outputPaths(options)
@@ -242,7 +257,7 @@ def writeOutputs(result: BacktestResult, options: Options, arguments: list[str])
     saveOutputs(result, report, results, shlex.join(["backtestlab", "run", *arguments]))
     print()
     print("\n".join(runLines(result, str(report), str(results))))
-    return 0
+    return checkGate(result, options)
 
 
 # pick the command from the arguments and run it
@@ -255,6 +270,8 @@ def chooseCommand(arguments: list[str]) -> int:
         return showStrategies()
     if arguments[0] == "run":
         return runCommand(arguments[1:])
+    if arguments[0] == "walkforward":
+        return walkforwardCommand(arguments[1:])
     raise SettingsError(f"unknown command or option '{arguments[0]}'. Try backtestlab --help")
 
 

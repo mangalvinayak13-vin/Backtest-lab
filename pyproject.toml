@@ -42,6 +42,9 @@ max-complexity = 8
 
 [tool.ruff.lint.per-file-ignores]
 "src/backtestlab/cli.py" = ["T20"]
+"src/backtestlab/gate.py" = ["T20"]
+"src/backtestlab/strategysource.py" = ["T20"]
+"src/backtestlab/walkforwardcommand.py" = ["T20"]
 "scripts/*" = ["T20"]
 "examples/*" = ["T20"]
 "experiments/*" = ["T20"]

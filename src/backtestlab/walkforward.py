@@ -130,7 +130,7 @@ def pickKey(
     return max(valid, key=average)
 
 
-# walk forward over one prices table and one grid
+# walk forward over one prices table and one grid, for a strategy known by name
 def walkForward(
     prices: PriceData,
     strategyName: str,
@@ -144,7 +144,35 @@ def walkForward(
     holdout: int = 0,
     minTrades: int = 1,
 ) -> WalkForwardResult:
-    strategyClass = ALLSTRATEGIES[strategyName]
+    return walkForwardClass(
+        prices,
+        ALLSTRATEGIES[strategyName],
+        axes,
+        settings,
+        train,
+        test,
+        objective,
+        how,
+        anchored,
+        holdout,
+        minTrades,
+    )
+
+
+# walk forward over one prices table and one grid, for a strategy class
+def walkForwardClass(
+    prices: PriceData,
+    strategyClass: Any,
+    axes: list[Axis],
+    settings: Settings,
+    train: int,
+    test: int,
+    objective: str = "sharpe",
+    how: str = "plateau",
+    anchored: bool = False,
+    holdout: int = 0,
+    minTrades: int = 1,
+) -> WalkForwardResult:
     first = max(strategyClass(**settingsOf(axes, key)).warmupBars for key in combinations(axes)) - 1
     folds = makeFolds(len(prices.frame), first, train, test, anchored, holdout)
     if not folds:

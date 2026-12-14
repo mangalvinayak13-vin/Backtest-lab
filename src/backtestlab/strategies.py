@@ -70,8 +70,8 @@ def parameterTypes(strategyClass: Any) -> dict[str, Any]:
 
 
 # turn name=value texts into converted values for one strategy class
-def readParameters(strategyName: str, pairs: list[str]) -> dict[str, Any]:
-    types = parameterTypes(REGISTRY[strategyName])
+def readParameters(strategyName: str, strategyClass: Any, pairs: list[str]) -> dict[str, Any]:
+    types = parameterTypes(strategyClass)
     values: dict[str, Any] = {}
     for pair in pairs:
         name, text = splitParameter(pair)
@@ -86,15 +86,19 @@ def readParameters(strategyName: str, pairs: list[str]) -> dict[str, Any]:
     return values
 
 
+# build a strategy from its class and name=value parameters, and check it
+def buildStrategy(strategyName: str, strategyClass: Any, pairs: list[str]) -> Strategy:
+    strategy: Strategy = strategyClass(**readParameters(strategyName, strategyClass, pairs))
+    strategy.check()
+    return strategy
+
+
 # build a strategy from its registry name and name=value parameters, and check it
 def makeStrategy(strategyName: str, pairs: list[str] | None = None) -> Strategy:
     if strategyName not in REGISTRY:
         valid = ", ".join(REGISTRY)
         raise SettingsError(f"Unknown strategy '{strategyName}'. Valid strategies: {valid}.")
-    values = readParameters(strategyName, pairs or [])
-    strategy: Strategy = REGISTRY[strategyName](**values)
-    strategy.check()
-    return strategy
+    return buildStrategy(strategyName, REGISTRY[strategyName], pairs or [])
 
 
 # the name, type and default of each parameter of a strategy, for the strategies command

@@ -328,3 +328,42 @@ def testUserMistakes(
     assert captured.err.startswith("Error: ")
     assert message in captured.err
     assert "Traceback" not in captured.err
+
+
+# the options that pick the strategy have to fit together
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--strategy", "buy-and-hold", "--strategy-file", "x.py"], "give one of --strategy"),
+        (["--strategy-repo", "o/n"], "--strategy is needed"),
+        (["--strategy", "buy-and-hold", "--strategy-repo", "o/n"], "needs --strategy-file"),
+        (["--strategy-repo", "o/n", "--strategy-file", "x.py"], "add --trust"),
+        (["--strategy", "buy-and-hold", "--class", "X"], "--class only works with"),
+        (["--strategy-file", "nothing.py"], "can't read the strategy file"),
+        (["--strategy-repo", "o/n", "--strategy-file", "x.py", "--trust", "--seed", "x"], "whole"),
+        (["--strategy-file", "examples/mystrategy.py", "--param", "speed=2"], "no parameter"),
+    ],
+)
+def testStrategySourceMistakes(
+    extra: list[str],
+    message: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pytestconfig: pytest.Config,
+) -> None:
+    code = runIn(monkeypatch, pytestconfig.rootpath, ["run", "--csv", SAMPLE, *extra])
+    assert code == 1
+    assert message in capsys.readouterr().err
+
+
+# a strategy file runs through the run command like a built in strategy
+def testRunWithAStrategyFile(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pytestconfig: pytest.Config,
+    workdir: Path,
+) -> None:
+    arguments = ["run", "--csv", SAMPLE, "--strategy-file", "examples/mystrategy.py"]
+    options = ["--param", "window=60", "--benchmark", "none", "--output", str(workdir / "r.html")]
+    assert runIn(monkeypatch, pytestconfig.rootpath, [*arguments, *options]) == 0
+    assert "Average rider (window=60)" in capsys.readouterr().out

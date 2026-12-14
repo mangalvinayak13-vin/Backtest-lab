@@ -10,7 +10,7 @@ The project now has 50 strategies besides buy and hold and the moving average cr
 - `vectordriver.py`: a fast version of the engine loop that gives exactly the same trades as `engine.py`. `runBacktest` and the cost sensitivity use it for the new strategies.
 - `walkforward.py`, `grid.py` and `objectives.py`: walk forward testing. `luckcheck.py` ranks a strategy against random entry. `secondseries.py` holds the strategies that read an index.
 - `tests/`: `testnewstrategies.py`, `testindicators.py`, `testextras.py`, `testnewcommand.py`, `testwalkforward.py`, `testsecondseries.py` and `vectorhelpers.py`.
-- This folder: the study scripts (`study.py`, `studyindex.py`, `winners.py`, `startdependence.py`, `walkforwardcli.py`, `luckcli.py`, `listing.py`), the results in `results/`, the prompt in `prompts/find-more-strategies.md`, `FINDINGS.md` and `STRATEGIES.md`.
+- This folder: the study scripts (`study.py`, `studyindex.py`, `winners.py`, `startdependence.py`, `luckcli.py`, `listing.py`), the results in `results/`, the prompt in `prompts/find-more-strategies.md`, `FINDINGS.md` and `STRATEGIES.md`.
 
 ## Try it
 
@@ -20,7 +20,7 @@ Run these from the `Backtestlab` folder, with the project's virtual environment.
 .venv/bin/backtestlab strategies
 .venv/bin/backtestlab run --csv data/sampleprices.csv --strategy rsi2 --output report.html
 .venv/bin/backtestlab run --csv data/sampleprices.csv --strategy stop-loss --param innerName=ma-crossover --param innerParams=shortWindow=20,longWindow=100 --param percent=0.1
-.venv/bin/python experiments/strategies/walkforwardcli.py csv=experiments/crossover/prices/tcs2008.csv strategy=ma-crossover grid=shortWindow=20/50/100 grid=longWindow=100/150/200 train=750 test=250 preset=india
+.venv/bin/backtestlab walkforward --csv experiments/crossover/prices/tcs2008.csv --strategy ma-crossover --grid shortWindow=20/50/100 --grid longWindow=100/150/200 --train 750 --test 250 --preset india
 .venv/bin/python experiments/strategies/study.py experiments/crossover/prices experiments/strategies/results
 .venv/bin/python scripts/check.py
 ```

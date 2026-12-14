@@ -1,0 +1,19 @@
+# Copy this file to .github/workflows/backtest.yml in your own repository.
+# It backtests your strategy on every push and fails when the result is too weak.
+name: backtest
+
+on: push
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mangalvinayak13-vin/backtest-lab@main
+        with:
+          csv: data/prices.csv
+          strategy-file: mystrategy.py
+          params: window=100
+          preset: india
+          min-sharpe: "0.3"
+          beat-holding: "true"
